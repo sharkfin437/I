@@ -41,6 +41,27 @@
   .roll .tier{font-size:12px}
   .roll .nm{font-size:22px;color:#fff;text-shadow:2px 2px 0 #000}
   .roll .ds{font-size:11px;line-height:1.7;color:#cfc8bd}
+  .die{width:72px;height:72px;background:#e8e2d8;border:3px solid #000;box-shadow:inset -4px -4px 0 #b3aa9c,inset 3px 3px 0 #fff,5px 5px 0 #000;display:grid;grid-template-columns:repeat(3,1fr);grid-template-rows:repeat(3,1fr);padding:7px;gap:3px;box-sizing:border-box}
+  .die i{display:block;width:12px;height:12px;margin:auto;background:transparent}
+  .die i.on{background:#111;box-shadow:inset -2px -2px 0 #3c3c3c}
+  .die.one i.on{background:#b3261e;box-shadow:inset -2px -2px 0 #6e1410;width:16px;height:16px}
+  .die.spin{animation:dshake .09s steps(2) infinite}
+  .die.pop{animation:dpop .25s steps(3)}
+  @keyframes dshake{0%{transform:translate(-3px,1px) rotate(-6deg)}100%{transform:translate(3px,-1px) rotate(6deg)}}
+  @keyframes dpop{0%{transform:scale(1.25)}100%{transform:scale(1)}}
+  .eres{font-size:18px;min-height:24px;color:#fff;text-shadow:2px 2px 0 #000}
+  .eres.bad{color:#ff6b5c}.eres.good{color:#ffe08a}
+  .chips{display:flex;gap:4px;flex-wrap:wrap;justify-content:center;min-height:18px}
+  .chips span{font-size:11px;background:#2b2520;padding:1px 6px;box-shadow:inset 0 0 0 1px #5b4f45}
+  .chips span.x{color:#ff6b5c}
+  .legend{font-size:10.5px;line-height:1.8;color:#9d958a;background:#1b1714;padding:8px 12px;box-shadow:inset 0 0 0 1px #3a332d;text-align:left}
+  .det{width:min(520px,100%);display:flex;flex-direction:column;gap:8px;text-align:left}
+  .det section{background:#1b1714;border:2px solid #000;box-shadow:inset 0 0 0 1px #5b4f45;padding:9px 12px;font-size:11.5px;line-height:1.8;color:#d6cfc4}
+  .det h3{margin:0 0 4px;font-size:14px;color:#fff}
+  .det b{color:#fff;font-weight:normal}
+  .det .dim{color:#8a8278}
+  .det .it{padding:3px 0;border-top:1px solid #2e2823}
+  .det .it:first-of-type{border-top:0}
   #skills{display:flex;gap:10px}
   .sk{position:relative;width:92px;height:46px;background:#221d19;border:2px solid #000;box-shadow:inset 0 0 0 1px #4a3f36;display:flex;flex-direction:column;align-items:center;justify-content:center;font-size:11px;overflow:hidden}
   .sk b{font-size:10px;color:#8f877c;font-weight:normal;z-index:1}
@@ -72,6 +93,14 @@
   body.mobile #ov{padding:10px}
   body.mobile #ov .inner{gap:8px}
   body.mobile #ov h1{font-size:22px}
+  body.mobile #ov h2{font-size:12px}
+  body.mobile .die{width:54px;height:54px;padding:5px;gap:2px}
+  body.mobile .die i{width:9px;height:9px}
+  body.mobile .die.one i.on{width:12px;height:12px}
+  body.mobile .eres{font-size:14px;min-height:18px}
+  body.mobile .legend{font-size:9.5px;line-height:1.6;padding:6px 8px}
+  body.mobile .det section{font-size:10.5px;line-height:1.65;padding:7px 9px}
+  body.mobile .det h3{font-size:12.5px}
   body.mobile #ov p{font-size:10.5px;line-height:1.6}
   body.mobile .btn{font-size:13px;padding:7px 18px}
   #tip{position:fixed;pointer-events:none;display:none;background:#0c0b0a;border:2px solid #000;box-shadow:inset 0 0 0 1px #6b5e52,4px 4px 0 rgba(0,0,0,.5);padding:8px 10px;font-size:11px;line-height:1.75;color:#d6cfc4;max-width:280px;z-index:9}
@@ -116,7 +145,7 @@
 (()=>{
 'use strict';
 // ===== 새 버전 자동 확인: 캐시된 옛 버전이면 한 번 새로고침 =====
-const BUILD='20261220150515';
+const BUILD='20261220230756';
 (async()=>{
   try{
     if(location.protocol==='file:') return;
@@ -156,11 +185,12 @@ const ORTH=[[1,0],[-1,0],[0,1],[0,-1]], DIAG=[[1,1],[1,-1],[-1,1],[-1,-1]], ALL8
 const KN=[[1,2],[2,1],[-1,2],[-2,1],[1,-2],[2,-1],[-1,-2],[-2,-1]];
 const BAYER=[[0,8,2,10],[12,4,14,6],[3,11,1,9],[15,7,13,5]];
 const fmt=v=>{ v=Math.round(v*10)/10; return Number.isInteger(v)?String(v):v.toFixed(1); };
+const fmt2=v=>String(Math.round(v*100)/100);
 const sec=t=>fmt(t/TPS)+'초';
 
 const MOBILE=matchMedia('(pointer: coarse)').matches;
 if(MOBILE) document.body.classList.add('mobile');
-let joyMove=[0,0], tapTipUntil=0;
+let joyMove=[0,0], tapTipUntil=0, tapE=null;
 const joyAim={active:false,ang:0,mag:0};
 function fit(){
   if(MOBILE){ const s=Math.max(0.8,Math.min(innerWidth-12, innerHeight*0.56)/W); cv.style.width=cv.style.height=(W*s)+'px'; return; }
@@ -561,6 +591,8 @@ const SFX={
   yawn(){ tone({f:300,f2:150,type:'sine',dur:0.8,vol:0.1,vib:4}); },
   dark(){ tone({f:200,f2:40,type:'sawtooth',dur:0.35,vol:0.1,lp:600}); },
   heal(){ tone({f:660,f2:990,type:'sine',dur:0.2,vol:0.08}); },
+  enhUp(n){ const b=[0,0,523,587,659,698][n]||523; tone({f:b,type:'square',dur:0.09,vol:0.06,lp:2500}); tone({f:b*1.5,type:'square',dur:0.14,vol:0.06,lp:2500,delay:0.08}); },
+  enhFail(){ noise({dur:0.35,vol:0.25,type:'highpass',f:1800,f2:600}); tone({f:300,f2:70,type:'sawtooth',dur:0.5,vol:0.14,lp:1000}); [1900,1500,1200].forEach((f,i)=>tone({f,type:'triangle',dur:0.08,vol:0.05,delay:0.05+i*0.06})); },
   win(){ [392,494,587,784].forEach((f,i)=>tone({f,type:'square',dur:0.22,vol:0.08,delay:i*0.13,lp:2500})); },
   lose(){ [330,262,196,131].forEach((f,i)=>tone({f,f2:f*0.97,type:'sawtooth',dur:0.32,vol:0.1,delay:i*0.22,lp:1200})); },
   tickR(){ tone({f:900+Math.random()*300,type:'square',dur:0.02,vol:0.025}); },
@@ -674,7 +706,7 @@ function setupRound(){
 }
 function newGame(){
   resetDC(); round=1; kills=0;
-  P={x:7,y:13,hp:10,max:10,atk:2,mv:null,cd:{slam:0,dev:0,roar:0},hurtT:-1e9,face:[0,-1],sleep:0};
+  P={x:7,y:13,hp:10,max:10,atk:2,mv:null,cd:{slam:0,dev:0,roar:0},hurtT:-1e9,face:[0,-1],sleep:0,enh:{hp:0,atk:0},enhLog:[]};
   setupRound(); renderDis();
 }
 
@@ -1292,7 +1324,7 @@ function hud(){
   if(!P)return;
   $('hpf').style.width=(P.hp/P.max*100)+'%';
   $('hpt').textContent=fmt(P.hp)+' / '+fmt(P.max);
-  $('atk').textContent=fmt(P.atk); $('round').textContent=round;
+  $('atk').textContent=fmt2(P.atk); $('round').textContent=round;
   $('left').textContent=enemies.length; $('kills').textContent=kills;
   const cds=[[P.cd.slam,40],[P.cd.dev,100],[P.cd.roar,600]];
   cds.forEach(([v,m],i)=>{ const el=$('sk'+i); el.querySelector('.cd').style.height=(v/m*100)+'%'; el.querySelector('em').textContent=v>0?(v/TPS).toFixed(1):''; });
@@ -1330,7 +1362,8 @@ try{ showInfo=localStorage.getItem('tkInfo')==='1'; }catch(e){}
 function setInfo(v){ showInfo=v; try{localStorage.setItem('tkInfo',v?'1':'0');}catch(e){} $('info').textContent=(v?'적 정보 켜짐':'적 정보 꺼짐')+(MOBILE?'':' (N)'); }
 function tooltip(){
   const tip=$('tip');
-  const e=showInfo&&(state==='play'||state==='pause')&&mouse.in&&(!MOBILE||performance.now()<tapTipUntil)?enemyAt(mouse.cx,mouse.cy):null;
+  const ok=showInfo&&state==='play';
+  const e=!ok?null:MOBILE?((tapE&&enemies.includes(tapE)&&performance.now()<tapTipUntil)?tapE:null):(mouse.in?enemyAt(mouse.cx,mouse.cy):null);
   if(!e){ tip.style.display='none'; return; }
   let h=`<h3>${DEF[e.t].name}</h3>`+entitySpec(e);
   const st=[];
@@ -1345,10 +1378,20 @@ function tooltip(){
   if(e.wind) st.push('공격 준비 중!');
   if(st.length) h+=`<div class="sp st">${st.join('<br>')}</div>`;
   tip.innerHTML=h; tip.style.display='block';
-  let x=mouse.pageX+16, y=mouse.pageY+16;
-  const r=tip.getBoundingClientRect();
-  if(x+r.width>innerWidth-6) x=mouse.pageX-r.width-12;
-  if(y+r.height>innerHeight-6) y=innerHeight-r.height-6;
+  const r=tip.getBoundingClientRect(), M=6;
+  let x, y;
+  if(MOBILE){ // 탭한 적의 화면 위치 기준: 적이 위쪽이면 아래에, 아래쪽이면 위에
+    const c=cv.getBoundingClientRect(), k=c.width/W, v=visPos(e,performance.now());
+    const ex=c.left+v.x*CS*k, ey=c.top+v.y*CS*k, ew=e.s*CS*k;
+    x=ex+ew/2-r.width/2;
+    y=(ey+ew/2<c.top+c.height/2)? ey+ew+8 : ey-r.height-8;
+  } else {
+    x=mouse.pageX+16; y=mouse.pageY+16;
+    if(x+r.width>innerWidth-M) x=mouse.pageX-r.width-12;
+    if(y+r.height>innerHeight-M) y=mouse.pageY-r.height-12;
+  }
+  x=Math.max(M,Math.min(x,innerWidth-r.width-M));
+  y=Math.max(M,Math.min(y,innerHeight-r.height-M));
   tip.style.left=x+'px'; tip.style.top=y+'px';
 }
 
@@ -1363,7 +1406,7 @@ function showMenu(){
     ${MOBILE?`왼쪽 조이스틱: 이동<br>오른쪽 조이스틱: 방향을 잡고 떼면 내려찍기 (톡 치면 가까운 적 방향)<br>포식 · 포효 버튼으로 스킬 사용<br>적 정보를 켜고 적을 탭하면 정보를 볼 수 있어요<br>`:`이동: W A S D / 방향키 (두 키 동시 = 대각선)<br>
     좌클릭: 내려찍기 · E: 포식 · R: 포효 · P: 일시정지 · M: 소리<br>N: 적에게 마우스를 올리면 정보 보기 (켜기/끄기)<br>`}
     빨갛게 빛나는 칸은 곧 공격이 날아옵니다.<br>
-    적 킹을 쓰러뜨리면 다음 라운드로! 라운드마다 재앙이 쌓입니다.</p>
+    적 킹을 쓰러뜨리면 다음 라운드로! 라운드마다 재앙이 쌓입니다.<br>라운드 시작마다 주사위로 괴수를 강화할 수 있어요 (1이 나오면 실패!).</p>
     ${SAVE.best?`<h2>최고 기록: 라운드 ${SAVE.best}</h2>`:''}
     <div class="row"><button class="btn" data-act="start">시작</button><button class="btn dark" data-act="codex">적 도감</button></div>
     <div class="login">${loginHTML()}</div>`);
@@ -1376,7 +1419,98 @@ function showCodex(back){
       :`<div class="card locked"><img src="${ICON_LOCK[t]}" alt=""><div><h4>???</h4>아직 만나지 못한 적입니다.</div></div>`).join('')}</div>
     <button class="btn" data-act="${back}">돌아가기</button>`);
 }
-function start(){ initAudio(); state='play'; newGame(); startT=performance.now(); hideOv(); }
+function start(){ initAudio(); state='enhance'; newGame(); startT=performance.now(); showEnhance(); }
+
+// ---------- 강화 (주사위) ----------
+const FACES=[null,
+  {txt:'강화 실패',hp:0,atk:0},
+  {txt:'체력 +0.5',hp:0.5,atk:0},
+  {txt:'공격력 +0.25',hp:0,atk:0.25},
+  {txt:'체력 +1',hp:1,atk:0},
+  {txt:'공격력 +0.5',hp:0,atk:0.5},
+  {txt:'체력 +1.5 · 공격력 +0.75',hp:1.5,atk:0.75}];
+const PIPS={1:[4],2:[2,6],3:[2,4,6],4:[0,2,6,8],5:[0,2,4,6,8],6:[0,2,3,5,6,8]};
+let ench=null;
+function dieHTML(n){ return Array.from({length:9},(_,i)=>`<i class="${PIPS[n].includes(i)?'on':''}"></i>`).join(''); }
+function setDie(n){ const d=$('die'); if(!d)return; d.innerHTML=dieHTML(n); d.classList.toggle('one',n===1); }
+function enhSumTxt(hp,atk){ const a=[]; if(hp) a.push('체력 +'+fmt(hp)); if(atk) a.push('공격력 +'+fmt2(atk)); return a.length?a.join(' · '):'없음'; }
+function showEnhance(){
+  ench={hp:0,atk:0,rolls:[],dead:false,rolling:false,last:0};
+  showOv(`<h1>강화</h1><h2>라운드 ${round} 시작 전 · 주사위로 괴수를 강화하세요</h2>
+    <div class="die" id="die"></div>
+    <div class="eres" id="eRes">&nbsp;</div>
+    <div class="chips" id="eChips"></div>
+    <p id="eSum"></p>
+    <div class="row"><button class="btn" data-act="roll" id="rollBtn">주사위 굴리기${MOBILE?'':' (Space)'}</button><button class="btn dark" data-act="go" id="goBtn">라운드 ${round} 시작${MOBILE?'':' (Enter)'}</button></div>
+    <div class="legend">1 · <span style="color:#ff6b5c">강화 실패</span> — 이번 라운드에 올린 강화가 전부 사라지고 더 굴릴 수 없음<br>2 · 체력 +0.5 &nbsp; 3 · 공격력 +0.25 &nbsp; 4 · 체력 +1<br>5 · 공격력 +0.5 &nbsp; 6 · 체력 +1.5 &amp; 공격력 +0.75<br><span style="color:#cfc8bd">주사위는 몇 번이든 굴릴 수 있어요. 언제 멈출지가 관건!</span></div>`);
+  setDie(6); renderEnhance();
+}
+function renderEnhance(){
+  if(!ench||!$('eSum'))return;
+  $('eChips').innerHTML=ench.rolls.map(n=>`<span class="${n===1?'x':''}">${n}</span>`).join('');
+  $('eSum').innerHTML=`이번 라운드 강화: <b style="color:${ench.dead?'#ff6b5c':'#ffe08a'}">${ench.dead?'실패 (전부 사라짐)':enhSumTxt(ench.hp,ench.atk)}</b><br>`+
+    `괴수: 체력 ${fmt(P.hp)} / ${fmt(P.max)} · 공격력 ${fmt2(P.atk)}`+(ench.hp||ench.atk?` → 체력 ${fmt(P.hp+ench.hp)} / ${fmt(P.max+ench.hp)} · 공격력 ${fmt2(P.atk+ench.atk)}`:'');
+  $('rollBtn').disabled=ench.dead||ench.rolling; $('goBtn').disabled=ench.rolling;
+  if(ench.dead) $('rollBtn').textContent='더 이상 굴릴 수 없음';
+}
+function rollDie(){
+  if(state!=='enhance'||!ench||ench.dead||ench.rolling)return;
+  ench.rolling=true; renderEnhance();
+  const d=$('die'); d.classList.remove('pop'); d.classList.add('spin');
+  const res=rint(1,6); let n=0; const total=11;
+  const spin=()=>{
+    if(state!=='enhance'||!$('die'))return;
+    if(n<total){ let f=rint(1,5); if(f>=ench.last) f++; f=Math.min(6,f); ench.last=f; setDie(f); SFX.tickR(); n++; setTimeout(spin,40+n*7); return; }
+    d.classList.remove('spin'); void d.offsetWidth; d.classList.add('pop'); setDie(res); ench.last=res;
+    ench.rolls.push(res); ench.rolling=false;
+    const er=$('eRes');
+    if(res===1){
+      const lost=ench.hp||ench.atk; ench.hp=0; ench.atk=0; ench.dead=true;
+      er.className='eres bad'; er.textContent=lost?'강화 실패! 이번 라운드 강화가 모두 사라졌다':'강화 실패! 더 이상 굴릴 수 없다';
+      SFX.enhFail(); shakeOv();
+    } else {
+      const F=FACES[res]; ench.hp+=F.hp; ench.atk+=F.atk;
+      er.className='eres good'; er.textContent=F.txt+(res===6?' !!':'');
+      res===6?SFX.promote():SFX.enhUp(res);
+    }
+    renderEnhance();
+  };
+  spin();
+}
+function shakeOv(){ const i=ov.querySelector('.inner'); if(!i)return; i.animate([{transform:'translateX(-6px)'},{transform:'translateX(6px)'},{transform:'translateX(-3px)'},{transform:'none'}],{duration:260}); }
+function enhanceGo(){
+  if(state!=='enhance'||!ench||ench.rolling)return;
+  P.max+=ench.hp; P.hp+=ench.hp; P.atk+=ench.atk;
+  P.enh.hp+=ench.hp; P.enh.atk+=ench.atk;
+  P.enhLog.push({round,hp:ench.hp,atk:ench.atk,rolls:ench.rolls.slice(),failed:ench.dead});
+  ench=null; state='play'; hideOv();
+}
+
+// ---------- 일시정지 상세 정보 ----------
+function showDetails(){
+  const slow=0.2*Math.pow(0.5,DC.morale), pct=Math.round((1-1/(1+slow))*100);
+  const dis=DIS.filter(d=>DC[d.id]>0);
+  const logs=P.enhLog.map(l=>`<div class="it">라운드 ${l.round} · 주사위 ${l.rolls.length?l.rolls.join(', '):'굴리지 않음'} → ${l.failed?'<span style="color:#ff6b5c">강화 실패 (전부 사라짐)</span>':'<b>'+enhSumTxt(l.hp,l.atk)+'</b>'}</div>`).join('');
+  showOv(`<h1>상세 정보</h1><h2>라운드 ${round} · 처치 ${kills}</h2>
+  <div class="det">
+    <section><h3>괴수 능력치</h3>
+      체력 <b>${fmt(P.hp)} / ${fmt(P.max)}</b> · 공격력 <b>${fmt2(P.atk)}</b><br>
+      <span class="dim">기본 체력 10 · 공격력 2 / 강화로 얻은 것: 체력 +${fmt(P.enh.hp)} · 공격력 +${fmt2(P.enh.atk)}</span><br>
+      이동: 8방향, 1칸 이동에 0.5초<br>크기: 3 × 3 칸
+    </section>
+    <section><h3>스킬</h3>
+      <div class="it"><b>내려찍기</b> ${MOBILE?'(오른쪽 조이스틱)':'(좌클릭)'} · 재사용 2초<br>조준한 방향의 부채꼴 범위 적에게 <b>${fmt2(P.atk)}</b> 피해, 살아남은 적은 2초간 패닉</div>
+      <div class="it"><b>포식</b> ${MOBILE?'':'(E) '}· 재사용 5초<br>3칸 이내 패닉 상태인 가장 가까운 적에게 <b>${fmt2(P.atk*1.5)}</b> 피해 (공격력의 150%)<br>처치하면 남는 피해량의 절반만큼 체력 회복</div>
+      <div class="it"><b>포효</b> ${MOBILE?'':'(R) '}· 재사용 30초<br>모든 적을 5초간 패닉 상태로 만듦</div>
+      <div class="it"><b>패닉</b> · 패닉 상태의 적은 이동·공격 속도가 약 ${pct}% 느려짐${DC.morale?' (사기 증진 반영)':''}</div>
+    </section>
+    <section><h3>강화 기록</h3>${logs||'<span class="dim">아직 강화 기록이 없습니다.</span>'}</section>
+    <section><h3>증강</h3><span class="dim">획득한 증강이 없습니다.</span></section>
+    <section><h3>재앙 (${dis.reduce((a,d)=>a+DC[d.id],0)})</h3>${dis.length?dis.map(d=>`<div class="it"><span style="color:${TIERS[d.t].c}">[${TIERS[d.t].n}] ${esc(d.name)}${DC[d.id]>1?' ×'+DC[d.id]:''}</span><br>${esc(d.desc)}</div>`).join(''):'<span class="dim">아직 일어난 재앙이 없습니다.</span>'}</section>
+  </div>
+  <div class="row"><button class="btn dark" data-act="pauseBack">돌아가기</button><button class="btn" data-act="resume">계속</button></div>`);
+}
+function showPause(){ showOv(`<h1>일시정지</h1><p>${MOBILE?'버튼을 눌러 계속하기':'P 키나 버튼을 눌러 계속하기'}</p><div class="row"><button class="btn" data-act="resume">계속</button><button class="btn dark" data-act="details">상세 정보</button></div>`); }
 function roundClear(){
   if(state!=='play')return;
   state='clear'; SFX.win();
@@ -1384,7 +1518,7 @@ function roundClear(){
 }
 function showRoundEnd(){
   const pickD=rollDisaster();
-  showOv(`<h1>체크메이트!</h1><h2>라운드 ${round} 클리어 · 괴수 체력 +2, 공격력 +0.5</h2>
+  showOv(`<h1>체크메이트!</h1><h2>라운드 ${round} 클리어</h2>
     <p>다음 라운드의 재앙을 뽑는 중...</p>
     <div class="roll"><div class="tier" id="rTier">&nbsp;</div><div class="nm" id="rName">?</div><div class="ds" id="rDesc">&nbsp;</div></div>
     <button class="btn" data-act="next" id="nextBtn" disabled>라운드 ${round+1} 시작</button>`);
@@ -1399,8 +1533,8 @@ function showRoundEnd(){
   spin();
 }
 function nextRound(){
-  round++; P.max+=2; P.hp=Math.min(P.max,P.hp+2); P.atk+=0.5;
-  state='play'; setupRound(); hideOv();
+  round++;
+  state='enhance'; setupRound(); showEnhance();
 }
 function gameOver(){
   if(state!=='play')return;
@@ -1412,12 +1546,12 @@ function gameOver(){
 }
 let overHTML='';
 function togglePause(){
-  if(state==='play'){ state='pause'; showOv(`<h1>일시정지</h1><p>P 키나 버튼을 눌러 계속하기</p><button class="btn" data-act="resume">계속</button>`); }
+  if(state==='play'){ state='pause'; showPause(); }
   else if(state==='pause'){ state='play'; hideOv(); }
 }
 ov.addEventListener('click',ev=>{
   const b=ev.target.closest('[data-act]'); if(!b||b.disabled)return;
-  initAudio();
+  initAudio(); b.blur();
   switch(b.dataset.act){
     case 'start': start(); break;
     case 'codex': showCodex('menu'); break;
@@ -1426,6 +1560,10 @@ ov.addEventListener('click',ev=>{
     case 'menu': showMenu(); break;
     case 'resume': togglePause(); break;
     case 'next': nextRound(); break;
+    case 'roll': rollDie(); break;
+    case 'go': enhanceGo(); break;
+    case 'details': showDetails(); break;
+    case 'pauseBack': showPause(); break;
     case 'login': login(); break;
     case 'logout': logout(); break;
   }
@@ -1443,7 +1581,8 @@ addEventListener('keydown',e=>{
   else if(e.code==='KeyE') doDevour();
   else if(e.code==='KeyR') doRoar();
   else if(e.code==='KeyP'||e.code==='Escape') togglePause();
-  else if(e.code==='Enter'){ const nb=$('nextBtn'); if(state==='menu') start(); else if(state==='clear'&&nb&&!nb.disabled) nextRound(); }
+  else if(e.code==='Enter'){ const nb=$('nextBtn'); if(state==='menu') start(); else if(state==='clear'&&nb&&!nb.disabled) nextRound(); else if(state==='enhance') enhanceGo(); }
+  else if(e.code==='Space'&&state==='enhance') rollDie();
 });
 addEventListener('keyup',e=>keys.delete(e.code));
 addEventListener('blur',()=>keys.clear());
@@ -1454,11 +1593,11 @@ function setMouse(ev){
   mouse.pageX=ev.clientX; mouse.pageY=ev.clientY;
   mouse.in=mouse.x>=0&&mouse.y>=0&&mouse.x<W&&mouse.y<W;
 }
-addEventListener('mousemove',setMouse);
+if(!MOBILE) addEventListener('mousemove',setMouse);
 cv.addEventListener('pointerdown',ev=>{
   initAudio(); setMouse(ev);
   if(ev.pointerType==='mouse'){ if(ev.button===0) doSlam(); }
-  else { tapTipUntil=performance.now()+2500; }   // 모바일: 적을 탭하면 정보 (적 정보 켜짐일 때)
+  else { tapE=mouse.in?enemyAt(mouse.cx,mouse.cy):null; tapTipUntil=tapE?performance.now()+3000:0; }   // 모바일: 적을 탭하면 정보 (적 정보 켜짐일 때)
 });
 cv.addEventListener('contextmenu',e=>e.preventDefault());
 
