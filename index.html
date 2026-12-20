@@ -145,7 +145,7 @@
 (()=>{
 'use strict';
 // ===== 새 버전 자동 확인: 캐시된 옛 버전이면 한 번 새로고침 =====
-const BUILD='20261220230756';
+const BUILD='20261220231103';
 (async()=>{
   try{
     if(location.protocol==='file:') return;
@@ -1434,14 +1434,15 @@ let ench=null;
 function dieHTML(n){ return Array.from({length:9},(_,i)=>`<i class="${PIPS[n].includes(i)?'on':''}"></i>`).join(''); }
 function setDie(n){ const d=$('die'); if(!d)return; d.innerHTML=dieHTML(n); d.classList.toggle('one',n===1); }
 function enhSumTxt(hp,atk){ const a=[]; if(hp) a.push('체력 +'+fmt(hp)); if(atk) a.push('공격력 +'+fmt2(atk)); return a.length?a.join(' · '):'없음'; }
-function showEnhance(){
-  ench={hp:0,atk:0,rolls:[],dead:false,rolling:false,last:0};
-  showOv(`<h1>강화</h1><h2>라운드 ${round} 시작 전 · 주사위로 괴수를 강화하세요</h2>
+function showEnhance(nr=round){
+  ench={hp:0,atk:0,rolls:[],dead:false,rolling:false,last:0,nr};
+  state='enhance';
+  showOv(`${nr>1?`<h1>체크메이트!</h1><h2>라운드 ${nr-1} 클리어 · 라운드 ${nr} 전에 주사위로 괴수를 강화하세요</h2>`:`<h1>강화</h1><h2>라운드 ${nr} 시작 전 · 주사위로 괴수를 강화하세요</h2>`}
     <div class="die" id="die"></div>
     <div class="eres" id="eRes">&nbsp;</div>
     <div class="chips" id="eChips"></div>
     <p id="eSum"></p>
-    <div class="row"><button class="btn" data-act="roll" id="rollBtn">주사위 굴리기${MOBILE?'':' (Space)'}</button><button class="btn dark" data-act="go" id="goBtn">라운드 ${round} 시작${MOBILE?'':' (Enter)'}</button></div>
+    <div class="row"><button class="btn" data-act="roll" id="rollBtn">주사위 굴리기${MOBILE?'':' (Space)'}</button><button class="btn dark" data-act="go" id="goBtn">${nr>1?'강화 끝 · 재앙 뽑기':'라운드 '+nr+' 시작'}${MOBILE?'':' (Enter)'}</button></div>
     <div class="legend">1 · <span style="color:#ff6b5c">강화 실패</span> — 이번 라운드에 올린 강화가 전부 사라지고 더 굴릴 수 없음<br>2 · 체력 +0.5 &nbsp; 3 · 공격력 +0.25 &nbsp; 4 · 체력 +1<br>5 · 공격력 +0.5 &nbsp; 6 · 체력 +1.5 &amp; 공격력 +0.75<br><span style="color:#cfc8bd">주사위는 몇 번이든 굴릴 수 있어요. 언제 멈출지가 관건!</span></div>`);
   setDie(6); renderEnhance();
 }
@@ -1482,8 +1483,9 @@ function enhanceGo(){
   if(state!=='enhance'||!ench||ench.rolling)return;
   P.max+=ench.hp; P.hp+=ench.hp; P.atk+=ench.atk;
   P.enh.hp+=ench.hp; P.enh.atk+=ench.atk;
-  P.enhLog.push({round,hp:ench.hp,atk:ench.atk,rolls:ench.rolls.slice(),failed:ench.dead});
-  ench=null; state='play'; hideOv();
+  P.enhLog.push({round:ench.nr,hp:ench.hp,atk:ench.atk,rolls:ench.rolls.slice(),failed:ench.dead});
+  const nr=ench.nr; ench=null;
+  if(nr>1){ state='clear'; showRoundEnd(); } else { state='play'; hideOv(); }
 }
 
 // ---------- 일시정지 상세 정보 ----------
@@ -1514,12 +1516,11 @@ function showPause(){ showOv(`<h1>일시정지</h1><p>${MOBILE?'버튼을 눌러
 function roundClear(){
   if(state!=='play')return;
   state='clear'; SFX.win();
-  setTimeout(showRoundEnd,900);
+  setTimeout(()=>{ if(state==='clear') showEnhance(round+1); },900);
 }
 function showRoundEnd(){
   const pickD=rollDisaster();
-  showOv(`<h1>체크메이트!</h1><h2>라운드 ${round} 클리어</h2>
-    <p>다음 라운드의 재앙을 뽑는 중...</p>
+  showOv(`<h1>재앙</h1><h2>라운드 ${round+1}에 닥칠 재앙을 뽑는 중...</h2>
     <div class="roll"><div class="tier" id="rTier">&nbsp;</div><div class="nm" id="rName">?</div><div class="ds" id="rDesc">&nbsp;</div></div>
     <button class="btn" data-act="next" id="nextBtn" disabled>라운드 ${round+1} 시작</button>`);
   let n=0; const total=18;
@@ -1534,7 +1535,7 @@ function showRoundEnd(){
 }
 function nextRound(){
   round++;
-  state='enhance'; setupRound(); showEnhance();
+  state='play'; setupRound(); hideOv();
 }
 function gameOver(){
   if(state!=='play')return;
