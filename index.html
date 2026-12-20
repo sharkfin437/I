@@ -11,6 +11,7 @@
   #wrap{height:100%;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:10px;padding:8px}
   #top{display:flex;gap:22px;align-items:center;font-size:13px;color:#a9a196}
   #top b{color:#fff}
+  #snd{font:inherit;font-size:11px;background:#221d19;color:#cfc8bd;border:2px solid #000;box-shadow:inset 0 0 0 1px #4a3f36;padding:3px 8px;cursor:pointer}
   .hp{display:flex;align-items:center;gap:8px}
   .bar{width:180px;height:12px;background:#2a2420;border:2px solid #000;box-shadow:inset 0 0 0 1px #4a3f36}
   .bar i{display:block;height:100%;width:100%;background:linear-gradient(#f2f2f2 0 35%,#bdbdbd 35% 70%,#8a8a8a 70%)}
@@ -40,6 +41,7 @@
     <div class="hp"><span>체력</span><div class="bar"><i id="hpf"></i></div><b id="hpt">10 / 10</b></div>
     <div>남은 적 <b id="left">16</b></div>
     <div>처치 <b id="kills">0</b></div>
+    <button id="snd">소리 켜짐 (M)</button>
   </div>
   <div id="stage">
     <canvas id="cv"></canvas>
@@ -47,7 +49,7 @@
       <h1 id="ovT">촉수의 왕</h1>
       <p id="ovP">거대 촉수 괴수를 탄 킹으로 적 진영을 쓸어버리세요.<br>
         이동: W A S D / 방향키 (두 키 동시 = 대각선)<br>
-        좌클릭: 내려찍기 · E: 포식 · R: 포효 · P: 일시정지<br>
+        좌클릭: 내려찍기 · E: 포식 · R: 포효 · P: 일시정지 · M: 소리<br>
         빨갛게 빛나는 칸은 곧 공격이 날아옵니다.<br>
         적 킹을 쓰러뜨리면 승리!</p>
       <button id="go">시작</button>
@@ -256,69 +258,76 @@ function makeFlat(mask,col){
   for(let y=0;y<H;y++)for(let x=0;x<Wd;x++) if(mask[y][x]==='#') g.fillRect(x,y,1,1);
   return c;
 }
-const SPR={}, SPRW={};
-for(const k in MASK){ SPR[k]=makeSprite(MASK[k],PAL_B); SPRW[k]=makeFlat(MASK[k],'#ffffff'); }
-const KING_MINI=makeSprite(KMINI,PAL_W);
+const SPR={}, SPRF={};
+for(const k in MASK){ SPR[k]=makeSprite(MASK[k],PAL_W); SPRF[k]=makeFlat(MASK[k],'#000000'); }
+// 괴수 위에 탄 흑색 킹 (잘 보이게 회색 테두리)
+const KING_MINI=(()=>{
+  const s=makeSprite(KMINI,PAL_B), f=makeFlat(KMINI,'#8c8c8c');
+  const c=document.createElement('canvas'); c.width=9; c.height=11; const g=c.getContext('2d');
+  for(const [ox,oy] of [[0,1],[2,1],[1,0],[1,2]]) g.drawImage(f,ox,oy);
+  g.drawImage(s,1,1); return c;
+})();
 
 // 해시 노이즈
 function hash(x,y){let h=(x*374761393+y*668265263)|0; h=Math.imul(h^(h>>>13),1274126177); return ((h^(h>>>16))>>>0)/4294967295;}
 
-// 괴수 몸통 (48x48)
-const MON_R=['#2e2e2e','#4e4e4e','#757575','#9e9e9e','#c6c6c6','#e8e8e8'];
+// 괴수 몸통: 가늘고 길게 뒤틀린 검은 몸 (48x48)
+const bodyCX=y=>24+2.2*Math.sin(y*0.19+0.4)+0.8*Math.sin(y*0.53);
+const bodyHW=y=>{
+  if(y<9||y>44) return -1;
+  let w = y<16 ? 2.2+(y-9)*0.45 : y<38 ? 5.4+2.3*Math.sin((y-16)/22*Math.PI) : 5.6-(y-38)*0.25;
+  w += 0.7*Math.sin(y*1.13)+0.45*Math.sin(y*2.41+1);
+  if(y<11) w*=Math.sqrt((y-8)/3);
+  if(y>41) w*=Math.sqrt(Math.max(0,(45-y)/4));
+  return w;
+};
+const MON_R=['#060606','#0f0f0f','#181818','#222222','#2e2e2e','#3c3c3c'];
 function makeBody(open){
   const c=document.createElement('canvas'); c.width=c.height=48;
   const g=c.getContext('2d');
-  const inside=(x,y)=>{
-    const dx=x-24+.5, dy=y-28+.5, th=Math.atan2(dy,dx);
-    const m=1+0.06*Math.sin(th*5+1)+0.03*Math.sin(th*9);
-    return (dx/16)**2+(dy/14)**2 <= m*m;
-  };
-  const L=[-0.55,-0.68,0.48], ll=Math.hypot(...L); L[0]/=ll;L[1]/=ll;L[2]/=ll;
+  const inside=(x,y)=>{ const w=bodyHW(y); return w>0&&Math.abs(x+0.5-bodyCX(y))<=w; };
+  const L=[-0.6,-0.55,0.58], ll=Math.hypot(...L); L[0]/=ll;L[1]/=ll;L[2]/=ll;
+  const R=(x,y,w,h,col)=>{g.fillStyle=col;g.fillRect(x,y,w,h)};
   for(let y=0;y<48;y++)for(let x=0;x<48;x++){
     if(!inside(x,y))continue;
     let col;
-    if(!inside(x-1,y)||!inside(x+1,y)||!inside(x,y-1)||!inside(x,y+1)) col='#121212';
+    if(!inside(x-1,y)||!inside(x+1,y)||!inside(x,y-1)||!inside(x,y+1)) col='#000';
     else{
-      const nx=(x-24+.5)/16, ny=(y-28+.5)/14, nz=Math.sqrt(Math.max(0,1-nx*nx-ny*ny));
-      let I=0.1+0.9*Math.max(0,nx*L[0]+ny*L[1]+nz*L[2]);
-      if(ny>0.55) I+=0.1*(ny-0.55)*2;           // 바닥 반사광
-      const n=hash(x>>1,y>>1); if(n>0.88) I-=0.16;  // 피부 반점
-      if(hash(x,y)>0.93) I+=0.08;
-      I+=(BAYER[y&3][x&3]/15-0.5)*0.22;
+      const w=bodyHW(y), u=clamp((x+0.5-bodyCX(y))/w,-1,1);
+      const nx=u, ny=-0.25, nz=Math.sqrt(Math.max(0,1-nx*nx-ny*ny));
+      const d=Math.max(0,nx*L[0]+ny*L[1]+nz*L[2]);
+      let I=0.08+0.78*d;
+      const cr=((y+Math.round(u*2))%5+5)%5;          // 마디 주름
+      if(cr===0) I-=0.25; else if(cr===1) I+=0.1;
+      if(Math.abs(Math.sin(x*0.8+y*0.35+Math.sin(y*0.6)*2.2))<0.09) I+=0.2;   // 불거진 핏줄
+      I+=(BAYER[y&3][x&3]/15-0.5)*0.2;
       col=MON_R[clamp(Math.round(I*(MON_R.length-1)),0,MON_R.length-1)];
+      if(d>0.9&&hash(x,y)>0.5) col='#9a9a9a';         // 점액 광택
+      else if(d>0.8&&hash(x,y)>0.78) col='#5a5a5a';
     }
-    g.fillStyle=col; g.fillRect(x,y,1,1);
+    R(x,y,1,1,col);
   }
-  const P=(x,y,c2)=>{g.fillStyle=c2;g.fillRect(x,y,1,1)};
-  const R=(x,y,w,h,c2)=>{g.fillStyle=c2;g.fillRect(x,y,w,h)};
-  // 큰 눈 2개
-  for(const s of [-1,1]){
-    const ex=24+s*7-2, ey=26;
-    R(ex-1,ey-1,6,5,'#0e0e0e');
-    R(ex,ey,4,3,'#ececec'); R(ex,ey+2,4,1,'#b0b0b0');
-    R(ex+(s>0?1:1),ey,2,3,'#050505');
-    P(ex+1,ey,'#ffffff');
-  }
-  // 작은 눈 2개
-  for(const s of [-1,1]){
-    const ex=24+s*12-1, ey=22;
-    R(ex-1,ey-1,4,4,'#0e0e0e'); R(ex,ey,2,2,'#1a1a1a'); P(ex,ey,'#dcdcdc');
-  }
-  // 입
+  // 세로로 찢어진 입
+  const mx=Math.round(bodyCX(33));
   if(!open){
-    for(let x=-7;x<=7;x++){ const y=34+Math.round((x*x)/22); P(24+x,y,'#0a0a0a'); P(24+x,y+1,'#3a3a3a'); }
-    for(let x=-6;x<=6;x+=3){ const y=35+Math.round((x*x)/22); P(24+x,y,'#f2f2f2'); }
+    for(let y=29;y<=38;y++){ const w=Math.floor(y<33?(y-29)*0.45:(38-y)*0.35);
+      R(mx-w,y,w*2+1,1,'#000');
+      if(y%2===0) R(mx-w,y,1,1,'#d8d4cc'); else if(w>0) R(mx+w,y,1,1,'#bfbab2'); }
   } else {
-    for(let y=-4;y<=4;y++){ const w=Math.round(9*Math.sqrt(1-(y/4.6)**2)); R(24-w,35+y,w*2+1,1,'#050505'); }
-    R(21,37,7,2,'#4a4a4a'); R(22,37,5,1,'#6a6a6a');  // 혀
-    for(let x=-7;x<=7;x+=2){ P(24+x,31+(Math.abs(x)>5?1:0),'#f2f2f2'); P(24+x,32+(Math.abs(x)>5?1:0),'#bdbdbd'); }
-    for(let x=-6;x<=6;x+=2){ P(24+x,39-(Math.abs(x)>4?1:0),'#f2f2f2'); }
+    for(let y=26;y<=41;y++){ const w=Math.round(3.8*Math.sin((y-25.5)/16*Math.PI));
+      R(mx-w-1,y,w*2+3,1,'#000');
+      if(y%3===0) R(mx,y,1,1,'#1c1c1c');                        // 목구멍 주름
+      R(mx-w,y,1,1,(y%2)?'#e6e1d8':'#a8a39b');                   // 바늘 이빨
+      R(mx+w,y,1,1,(y%2)?'#a8a39b':'#e6e1d8');
+      if(y===27||y===40){ R(mx-1,y,1,1,'#e6e1d8'); R(mx+1,y,1,1,'#e6e1d8'); } }
+    R(mx-2,26,1,3,'#f2efe8'); R(mx+2,26,1,3,'#f2efe8');           // 송곳니
   }
-  // 등에 탄 킹
-  g.drawImage(KING_MINI,24-3,7);
+  g.drawImage(KING_MINI,Math.round(bodyCX(9))-4,0);
   return c;
 }
 const BODY=[makeBody(false),makeBody(true)];
+const BODY_RED=BODY.map(b=>{ const c=document.createElement('canvas'); c.width=c.height=48; const g=c.getContext('2d');
+  g.drawImage(b,0,0); g.globalCompositeOperation='source-in'; g.fillStyle='#ff2a1f'; g.fillRect(0,0,48,48); return c; });
 
 // 보드
 const boardC=document.createElement('canvas'); boardC.width=boardC.height=W;
@@ -367,6 +376,65 @@ function text(s,x,y,c){
         if(pass===0){ ctx.fillStyle='#000'; ctx.fillRect(px-1,py,3,1); ctx.fillRect(px,py-1,1,3);} else { ctx.fillStyle=c; ctx.fillRect(px,py,1,1);} } }
   }
 }
+
+// ================= 사운드 (Web Audio로 직접 합성) =================
+let AC=null, MASTER=null, NOISE=null, muted=false;
+try{ muted=localStorage.getItem('tkMute')==='1'; }catch(e){}
+function initAudio(){
+  try{
+    if(!AC){
+      AC=new (window.AudioContext||window.webkitAudioContext)();
+      MASTER=AC.createGain(); MASTER.gain.value=muted?0:0.55; MASTER.connect(AC.destination);
+      NOISE=AC.createBuffer(1,AC.sampleRate,AC.sampleRate);
+      const d=NOISE.getChannelData(0); for(let i=0;i<d.length;i++) d[i]=Math.random()*2-1;
+    }
+    if(AC.state==='suspended') AC.resume();
+  }catch(e){ AC=null; }
+}
+function setMute(m){ muted=m; try{localStorage.setItem('tkMute',m?'1':'0');}catch(e){} if(MASTER) MASTER.gain.value=m?0:0.55; $('snd').textContent=m?'소리 꺼짐 (M)':'소리 켜짐 (M)'; }
+function env(g,t0,a,dur,vol){ g.gain.setValueAtTime(0.0001,t0); g.gain.exponentialRampToValueAtTime(vol,t0+a); g.gain.exponentialRampToValueAtTime(0.0001,t0+dur); }
+function tone(o){
+  if(!AC||muted)return;
+  const {f=440,f2=f,type='square',dur=0.1,vol=0.15,a=0.004,delay=0,lp=0,vib=0}=o;
+  const t0=AC.currentTime+delay, osc=AC.createOscillator(), g=AC.createGain();
+  osc.type=type; osc.frequency.setValueAtTime(f,t0); osc.frequency.exponentialRampToValueAtTime(Math.max(20,f2),t0+dur);
+  if(vib){ const l=AC.createOscillator(), lg=AC.createGain(); l.frequency.value=vib; lg.gain.value=f*0.12; l.connect(lg); lg.connect(osc.frequency); l.start(t0); l.stop(t0+dur+0.05); }
+  env(g,t0,a,dur,vol);
+  let node=osc; if(lp){ const fl=AC.createBiquadFilter(); fl.type='lowpass'; fl.frequency.value=lp; osc.connect(fl); node=fl; }
+  node.connect(g); g.connect(MASTER); osc.start(t0); osc.stop(t0+dur+0.05);
+}
+function noise(o){
+  if(!AC||muted)return;
+  const {dur=0.1,vol=0.15,type='lowpass',f=1000,f2=f,q=1,a=0.003,delay=0}=o;
+  const t0=AC.currentTime+delay, s=AC.createBufferSource(), fl=AC.createBiquadFilter(), g=AC.createGain();
+  s.buffer=NOISE; s.loop=true; fl.type=type; fl.Q.value=q;
+  fl.frequency.setValueAtTime(f,t0); fl.frequency.exponentialRampToValueAtTime(Math.max(20,f2),t0+dur);
+  env(g,t0,a,dur,vol); s.connect(fl); fl.connect(g); g.connect(MASTER);
+  s.start(t0,Math.random()*0.5); s.stop(t0+dur+0.05);
+}
+const SFX={
+  move(){ const p=0.85+Math.random()*0.3;   // 질척거리는 발걸음
+    noise({dur:0.12,vol:0.07,type:'lowpass',f:700*p,f2:150,q:4}); tone({f:110*p,f2:55,type:'sine',dur:0.1,vol:0.07}); },
+  slamUp(){ noise({dur:0.16,vol:0.08,type:'bandpass',f:300,f2:1400,q:2}); },
+  slam(){ tone({f:130,f2:38,type:'sine',dur:0.3,vol:0.45}); noise({dur:0.28,vol:0.3,type:'lowpass',f:900,f2:90}); noise({dur:0.15,vol:0.12,type:'bandpass',f:400,f2:200,q:6,delay:0.03}); },
+  bite(){ noise({dur:0.05,vol:0.2,type:'highpass',f:2500}); noise({dur:0.05,vol:0.2,type:'highpass',f:2000,delay:0.07}); tone({f:220,f2:70,type:'sawtooth',dur:0.14,vol:0.12,lp:900}); },
+  swallow(){ tone({f:260,f2:60,type:'sine',dur:0.4,vol:0.22,vib:18,delay:0.12}); noise({dur:0.3,vol:0.1,type:'lowpass',f:500,f2:120,q:8,delay:0.12}); },
+  fail(){ tone({f:90,f2:80,type:'square',dur:0.12,vol:0.06,lp:500}); },
+  roar(){ tone({f:95,f2:48,type:'sawtooth',dur:1.1,vol:0.32,lp:700,vib:9}); tone({f:62,f2:40,type:'square',dur:1.0,vol:0.14,lp:400,vib:13}); noise({dur:1.0,vol:0.16,type:'lowpass',f:900,f2:200,q:2}); },
+  warn(){ tone({f:660,type:'triangle',dur:0.06,vol:0.05}); },
+  blink(){ for(let i=0;i<3;i++) tone({f:1250,type:'square',dur:0.03,vol:0.035,delay:i*0.1}); },
+  stab(){ noise({dur:0.08,vol:0.14,type:'highpass',f:3500}); tone({f:1600,f2:500,type:'triangle',dur:0.06,vol:0.06}); },
+  musket(){ noise({dur:0.35,vol:0.38,type:'lowpass',f:3200,f2:250}); tone({f:160,f2:45,type:'sine',dur:0.18,vol:0.3}); },
+  snipe(){ noise({dur:0.12,vol:0.45,type:'highpass',f:1800}); tone({f:1900,f2:180,type:'square',dur:0.09,vol:0.14}); noise({dur:0.35,vol:0.12,type:'lowpass',f:1500,f2:300,delay:0.14}); },
+  axe(){ noise({dur:0.28,vol:0.1,type:'bandpass',f:500,f2:1600,q:3}); tone({f:190,f2:90,type:'square',dur:0.08,vol:0.1,lp:800,delay:0.3}); noise({dur:0.06,vol:0.12,f:1200,delay:0.3}); },
+  charge(){ noise({dur:0.25,vol:0.2,type:'lowpass',f:450,f2:150}); tone({f:85,f2:38,type:'sine',dur:0.22,vol:0.35,delay:0.12}); },
+  hit(){ tone({f:320,f2:150,type:'square',dur:0.06,vol:0.08,lp:1500}); noise({dur:0.05,vol:0.1,f:2500}); },
+  clink(){ tone({f:1800,type:'triangle',dur:0.18,vol:0.1}); tone({f:2500,type:'triangle',dur:0.12,vol:0.06,delay:0.03}); },
+  die(){ noise({dur:0.3,vol:0.2,type:'bandpass',f:2400,f2:500,q:1.5}); tone({f:700,f2:110,type:'triangle',dur:0.25,vol:0.12}); },
+  hurt(){ tone({f:200,f2:90,type:'sawtooth',dur:0.22,vol:0.2,lp:1100}); noise({dur:0.18,vol:0.16,type:'lowpass',f:700,f2:200,q:5}); },
+  win(){ [392,494,587,784].forEach((f,i)=>tone({f,type:'square',dur:0.22,vol:0.08,delay:i*0.13,lp:2500})); },
+  lose(){ [330,262,196,131].forEach((f,i)=>tone({f,f2:f*0.97,type:'sawtooth',dur:0.32,vol:0.1,delay:i*0.22,lp:1200})); },
+};
 
 // ================= 게임 상태 =================
 let state='menu', enemies=[], P, deaths=0, tickN=0, uid=0;
@@ -473,7 +541,7 @@ function fire(e){
   const last=w.cells[w.cells.length-1]||{x:e.x,y:e.y};
   switch(e.t){
     case 'P':{
-      e.lunge={t0:now};
+      e.lunge={t0:now}; SFX.stab();
       fx.push({k:'stab',x0:ex,y0:ey+4,x1:ex,y1:(first||last).y*CS+10,t0:now,dur:160});
       if(first){ const corner=Math.abs(first.x-P.x)===1&&Math.abs(first.y-P.y)===1; hurtP(d.atk+(corner?1:0), first); }
       break;
@@ -483,18 +551,18 @@ function fire(e){
       const n=Math.hypot(w.dir[0],w.dir[1]), mx=ex+w.dir[0]/n*(e.t==='Q'?13:9), my=ey+w.dir[1]/n*(e.t==='Q'?13:9);
       if(e.t==='B') fx.push({k:'bullet',x0:mx,y0:my,x1:tx,y1:ty,t0:now,dur:Math.max(80,Math.hypot(tx-mx,ty-my)*2.2)});
       else fx.push({k:'snipe',x0:mx,y0:my,x1:tx,y1:ty,t0:now,dur:220});
-      smoke(mx,my, e.t==='Q'?5:9);
+      smoke(mx,my, e.t==='Q'?5:9); if(e.t==='Q') SFX.snipe(); else SFX.musket();
       if(first) hurtP(d.atk, first);
       break;
     }
     case 'N':{
       const c=w.cells[0];
-      fx.push({k:'axe',x0:ex,y0:ey-4,x1:c.x*CS+8,y1:c.y*CS+8,t0:now,dur:300,hit:inP(c.x,c.y)});
+      SFX.axe(); fx.push({k:'axe',x0:ex,y0:ey-4,x1:c.x*CS+8,y1:c.y*CS+8,t0:now,dur:300,hit:inP(c.x,c.y)});
       if(inP(c.x,c.y)) hurtP(d.atk, c);
       break;
     }
     case 'R':{
-      const hit=w.cells.some(c=>inP(c.x,c.y));
+      const hit=w.cells.some(c=>inP(c.x,c.y)); SFX.charge();
       let x=e.x,y=e.y;
       for(let k=0;k<3;k++){ const nx=x+w.dir[0], ny=y+w.dir[1]; if(!free(nx,ny,e))break; x=nx;y=ny; }
       if(x!==e.x||y!==e.y){ fx.push({k:'trail',x0:e.x*CS+8,y0:e.y*CS+8,x1:x*CS+8,y1:y*CS+8,t0:now,dur:260}); setPos(e,x,y,140,0); }
@@ -507,7 +575,7 @@ function fire(e){
 // ---------- 피해 ----------
 function hurtP(dmg,cell){
   if(state!=='play')return;
-  P.hp=Math.max(0,P.hp-dmg); P.hurtT=performance.now(); shake=Math.max(shake,3+dmg*0.6);
+  P.hp=Math.max(0,P.hp-dmg); P.hurtT=performance.now(); SFX.hurt(); shake=Math.max(shake,3+dmg*0.6);
   const c=cell||{x:P.x,y:P.y};
   pops.push({x:c.x*CS+8,y:c.y*CS,s:'-'+dmg,c:'#ff5a4a',t0:performance.now()});
   if(P.hp<=0) endGame(false);
@@ -516,9 +584,9 @@ function hurtE(e,amount){
   const now=performance.now();
   if(e.t==='K'){
     e.haste=100;
-    if(enemies.length-1>=8){ e.flashT=now; pops.push({x:e.x*CS+8,y:e.y*CS-2,s:'0',c:'#9a9a9a',t0:now}); return {killed:false}; }
+    if(enemies.length-1>=8){ e.flashT=now; SFX.clink(); pops.push({x:e.x*CS+8,y:e.y*CS-2,s:'0',c:'#9a9a9a',t0:now}); return {killed:false}; }
   }
-  const before=e.hp; e.hp-=amount; e.flashT=now;
+  const before=e.hp; e.hp-=amount; e.flashT=now; SFX.hit();
   pops.push({x:e.x*CS+8,y:e.y*CS-2,s:'-'+fmt(amount),c:'#ffffff',t0:now});
   if(e.hp<=0){ kill(e); return {killed:true,over:amount-before}; }
   return {killed:false};
@@ -526,7 +594,7 @@ function hurtE(e,amount){
 const fmt=v=>Number.isInteger(v)?String(v):v.toFixed(1);
 function kill(e,swallow){
   enemies.splice(enemies.indexOf(e),1); deaths++;
-  if(!swallow) shatter(e);
+  if(!swallow){ shatter(e); SFX.die(); }
   if(e.t==='K'||enemies.length===0) endGame(true);
 }
 
@@ -560,7 +628,7 @@ function playerTick(){
     const [dx,dy]=inputDir(); if(!dx&&!dy)return;
     const tries=[[dx,dy]]; if(dx&&dy){tries.push([dx,0],[0,dy]);}
     for(const [ax,ay] of tries){
-      if(canPlace(P.x+ax,P.y+ay)){ P.mv={fx:P.x,fy:P.y,tx:P.x+ax,ty:P.y+ay,t:0}; P.x+=ax; P.y+=ay; P.face=[ax,ay]; break; }
+      if(canPlace(P.x+ax,P.y+ay)){ P.mv={fx:P.x,fy:P.y,tx:P.x+ax,ty:P.y+ay,t:0}; SFX.move(); P.x+=ax; P.y+=ay; P.face=[ax,ay]; break; }
     }
   }
 }
@@ -583,10 +651,10 @@ function aimAngle(){ const r=pRender(); return Math.atan2(mouse.y-(r.y*CS+8), mo
 function doSlam(){
   if(state!=='play'||P.cd.slam>0)return;
   P.cd.slam=40;
-  slam={t0:performance.now(),ang:aimAngle(),hitTick:tickN+3,done:false,cells:null};
+  slam={t0:performance.now(),ang:aimAngle(),hitTick:tickN+3,done:false,cells:null}; SFX.slamUp();
 }
 function applySlam(){
-  slam.done=true; slam.cells=coneCells(slam.ang); slam.hitT=performance.now();
+  slam.done=true; slam.cells=coneCells(slam.ang); slam.hitT=performance.now(); SFX.slam();
   shake=Math.max(shake,2.5);
   for(const c of slam.cells){ if(Math.random()<0.5) dust(c.x*CS+8,c.y*CS+12,2); }
   const hits=enemies.filter(e=>slam.cells.some(c=>c.x===e.x&&c.y===e.y));
@@ -595,9 +663,9 @@ function applySlam(){
 function doDevour(){
   if(state!=='play'||P.cd.dev>0)return;
   const cand=enemies.filter(e=>e.panic>0&&boxD(e.x,e.y)<=3).sort((a,b)=>boxD(a.x,a.y)-boxD(b.x,b.y)||hyp(a.x,a.y)-hyp(b.x,b.y));
-  if(!cand.length){ flashMsg('포식할 수 있는 패닉 상태의 적이 근처에 없습니다'); return; }
+  if(!cand.length){ flashMsg('포식할 수 있는 패닉 상태의 적이 근처에 없습니다'); SFX.fail(); return; }
   const e=cand[0], now=performance.now(), v=visPos(e,now);
-  P.cd.dev=100;
+  P.cd.dev=100; SFX.bite();
   const before=e.hp, dmgAmt=P.atk*1.5;
   let r;
   if(e.t==='K'&&enemies.length-1>=8){ r=hurtE(e,dmgAmt); }
@@ -606,7 +674,7 @@ function doDevour(){
     pops.push({x:e.x*CS+8,y:e.y*CS-2,s:'-'+fmt(dmgAmt),c:'#ffffff',t0:now});
     if(e.hp<=0){ kill(e,true); r={killed:true,over:dmgAmt-before}; } else r={killed:false};
   }
-  dev={t0:now,tx:v.x*CS+8,ty:v.y*CS+8,killed:r.killed,type:e.t,e};
+  dev={t0:now,tx:v.x*CS+8,ty:v.y*CS+8,killed:r.killed,type:e.t,e}; if(r.killed) SFX.swallow();
   if(r.killed){
     const heal=Math.max(0,r.over)/2;
     if(heal>0){ P.hp=Math.min(P.max,P.hp+heal); setTimeout(()=>pops.push({x:P.x*CS+8,y:(P.y-1)*CS-4,s:'+'+fmt(heal),c:'#ffffff',t0:performance.now()}),320); }
@@ -614,7 +682,7 @@ function doDevour(){
 }
 function doRoar(){
   if(state!=='play'||P.cd.roar>0)return;
-  P.cd.roar=600; roar={t0:performance.now()}; shake=Math.max(shake,5);
+  P.cd.roar=600; roar={t0:performance.now()}; SFX.roar(); shake=Math.max(shake,5);
   for(const e of enemies) e.panic=Math.max(e.panic,100);
 }
 
@@ -629,76 +697,125 @@ function tick(){
     const d=DEF[e.t];
     const rate=e.panic>0?1/1.2:1;
     if(e.panic>0)e.panic--; if(e.haste>0)e.haste--;
-    if(e.wind){ e.wind.t++; if(e.wind.t>=e.wind.total) fire(e); if(state!=='play')return; continue; }
+    if(e.wind){ e.wind.t++; if(e.wind.total-e.wind.t===6) SFX.blink(); if(e.wind.t>=e.wind.total) fire(e); if(state!=='play')return; continue; }
     e.mt-=rate*(e.haste>0?2:1);
     if(e.mt<=0){ doMove(e); e.mt=period(d.mv); }
     if(d.at){
       if(!e.ready){ e.at-=rate; if(e.at<=0)e.ready=true; }
-      if(e.ready){ const plan=attackPlan(e); if(plan){ e.ready=false; e.wind={...plan,t:0,total:Math.round(d.wind*TPS)}; } }
+      if(e.ready){ const plan=attackPlan(e); if(plan){ e.ready=false; e.wind={...plan,t:0,total:Math.round(d.wind*TPS)}; SFX.warn(); } }
     }
   }
 }
 
 // ================= 렌더 =================
+const TENTS=[];
+for(let i=0;i<11;i++){ const a=i/11*Math.PI*2+0.3+(hash(i,7)-0.5)*0.5;
+  TENTS.push({a,L:23+hash(i,3)*10,r0:1.8+hash(i,5)*0.8,ph:hash(i,9)*6.28,sp:0.7+hash(i,11)*0.6}); }
+const AIRT=[{side:-1,ph:0.3,len:15},{side:1,ph:2.1,len:17},{side:1,ph:4.0,len:12},{side:-1,ph:5.1,len:11}];
+
 function drawTentacle(pts,r0,r1){
-  const n=pts.length;
-  for(let i=0;i<n;i++){ const r=lerp(r0,r1,i/(n-1)); disc(pts[i][0],pts[i][1],r+1,'#151515'); }
-  for(let i=0;i<n;i++){ const r=lerp(r0,r1,i/(n-1)); disc(pts[i][0],pts[i][1],r,'#7e7e7e'); }
-  for(let i=0;i<n;i++){ const r=lerp(r0,r1,i/(n-1)); disc(pts[i][0]-0.6,pts[i][1]-0.7,r*0.62,'#b4b4b4'); }
-  for(let i=0;i<n;i++){ const r=lerp(r0,r1,i/(n-1)); if(r>1.6) disc(pts[i][0]-1,pts[i][1]-1.2,r*0.25,'#e6e6e6'); }
-  for(let i=1;i<n-1;i+=2){ const r=lerp(r0,r1,i/(n-1)); if(r>2) rect(pts[i][0]+r*0.4,pts[i][1]+r*0.5,1,1,'#3c3c3c'); }  // 빨판
+  const n=pts.length, R=i=>lerp(r0,r1,i/(n-1));
+  for(let i=0;i<n;i++) disc(pts[i][0],pts[i][1],R(i)+0.9,'#000');
+  for(let i=0;i<n;i++) disc(pts[i][0],pts[i][1],R(i),'#202020');
+  for(let i=0;i<n;i++){ const r=R(i); if(r>0.9) disc(pts[i][0]-0.5,pts[i][1]-0.7,r*0.45,'#3a3a3a'); }
+  for(let i=2;i<n-1;i+=3){ const r=R(i); if(r>1.1) rect(pts[i][0]-r*0.5,pts[i][1]-r*0.7,1,1,'#9a9a9a'); }  // 점액 광택
+  for(let i=1;i<n-1;i+=2){ const r=R(i); if(r>1.3) rect(pts[i][0]+r*0.5,pts[i][1]+r*0.6,1,1,'#6b6660'); }  // 빨판
 }
 function bez(ax,ay,bx,by,cx,cy,n){ const o=[]; for(let i=0;i<=n;i++){ const t=i/n, u=1-t; o.push([u*u*ax+2*u*t*bx+t*t*cx, u*u*ay+2*u*t*by+t*t*cy]); } return o; }
+function cub(p0,p1,p2,p3,n){ const o=[]; for(let i=0;i<=n;i++){ const t=i/n,u=1-t, a=u*u*u,b=3*u*u*t,c=3*u*t*t,d=t*t*t;
+  o.push([a*p0[0]+b*p1[0]+c*p2[0]+d*p3[0], a*p0[1]+b*p1[1]+c*p2[1]+d*p3[1]]); } return o; }
+
+// 튀어나온 진짜 눈알
+function drawEye(x,y,r,lx,ly){
+  x=Math.round(x); y=Math.round(y);
+  disc(x+1,y+2,r+1,'#000');
+  disc(x,y,r+1,'#131313');
+  const R=Math.ceil(r);
+  for(let j=-R;j<=R;j++)for(let i=-R;i<=R;i++){
+    const d2=i*i+j*j; if(d2>r*r)continue;
+    const nx=i/r, ny=j/r, nz=Math.sqrt(Math.max(0,1-nx*nx-ny*ny));
+    const I=0.3+0.7*Math.max(0,-0.5*nx-0.55*ny+0.67*nz);
+    let c=I>0.85?'#e8e3da':I>0.68?'#cbc5bb':I>0.5?'#a29c92':'#74706a';
+    const ang=Math.atan2(j,i), rr=Math.sqrt(d2)/r;
+    if(rr>0.5&&Math.abs(Math.sin(ang*4.3+rr*6))<0.2) c='#5a544e';   // 핏줄
+    rect(x+i,y+j,1,1,c);
+  }
+  const ix=x+lx*r*0.45, iy=y+ly*r*0.45;
+  disc(ix,iy,r*0.56,'#262626'); disc(ix,iy,r*0.42,'#505050'); disc(ix,iy,r*0.27,'#000');
+  rect(x-Math.round(r*0.45),y-Math.round(r*0.5),1,1,'#ffffff');
+  if(r>4) rect(x-Math.round(r*0.45)+1,y-Math.round(r*0.5),1,1,'#c8c8c8');
+}
+function lookVec(fx_,fy_,tx,ty,j){
+  let dx=tx-fx_, dy=ty-fy_; const l=Math.hypot(dx,dy)||1, m=Math.min(1,l/30);
+  let vx=dx/l*m+j[0], vy=dy/l*m+j[1]; const L=Math.hypot(vx,vy); if(L>1){vx/=L;vy/=L;} return [vx,vy];
+}
 
 function drawMonster(now){
   const r=pRender(), cx=r.x*CS+8, cy=r.y*CS+8;
-  const bob=Math.round(Math.sin(now/260));
-  ellipse(cx,cy+17,19,4,'rgba(0,0,0,0.32)');
-  // 이동 방향
+  const sway=Math.round(Math.sin(now/420)*1.2), bob=Math.round(Math.sin(now/270)*0.8);
+  ellipse(cx,cy+17,22,5,'rgba(0,0,0,0.42)');
   let mv=null, prog=0;
   if(P.mv){ const dx=P.mv.tx-P.mv.fx, dy=P.mv.ty-P.mv.fy, l=Math.hypot(dx,dy); mv=[dx/l,dy/l]; prog=(P.mv.t+alpha)/10; }
-  else if(inputDir().some(v=>v)){ const d=inputDir(), l=Math.hypot(...d); mv=[d[0]/l,d[1]/l]; prog=0; }
-  for(let i=0;i<6;i++){
-    const a=i/6*Math.PI*2+Math.PI/6, ca=Math.cos(a), sa=Math.sin(a);
-    const bx=cx+ca*11, by=cy+sa*8+5+bob;
-    let tx=cx+ca*21, ty=cy+sa*14+9;
-    const w=Math.sin(now/320+i*1.7)*2.2; tx+=-sa*w; ty+=ca*w;
+  const back=[], front=[];
+  TENTS.forEach((T,i)=>{
+    const ca=Math.cos(T.a), sa=Math.sin(T.a);
+    const isF=sa>0.25, root=[cx+ca*4+sway*0.5, cy+(isF?15:11)+sa*2+bob];
+    const tip=[cx+ca*T.L, cy+13+sa*T.L*0.45];
+    const w=Math.sin(now/1000*2.2*T.sp+T.ph)*2.5; tip[0]+=-sa*w; tip[1]+=ca*w*0.5;
     if(mv){
-      const dot=ca*mv[0]+sa*mv[1], ph=Math.sin((prog+i*0.5)*Math.PI*2);
-      if(dot>-0.25){ tx+=mv[0]*(7+5*ph); ty+=mv[1]*(7+5*ph); }   // 앞쪽 촉수는 뻗어서 끌어당김
-      else { tx-=mv[0]*(2+2*ph); ty-=mv[1]*(2+2*ph); }          // 뒤쪽 촉수는 밀어냄
+      const dot=ca*mv[0]+sa*mv[1], ph=Math.sin((prog+i*0.37)*Math.PI*2);
+      if(dot>-0.2){ tip[0]+=mv[0]*(8+6*ph); tip[1]+=mv[1]*(8+6*ph)-Math.max(0,ph)*6; }   // 앞으로 뻗어 끌어당김
+      else { tip[0]-=mv[0]*3; tip[1]-=mv[1]*3; }
     }
-    const curl=Math.sin(now/420+i*2.1)*5;
-    const mx=(bx+tx)/2-sa*curl, my=(by+ty)/2+ca*curl;
-    drawTentacle(bez(bx,by,mx,my,tx,ty,10),3.4,1);
+    const arch=(isF?4:11)+3*Math.sin(now/700+T.ph);
+    const p1=[root[0]+ca*T.L*0.25, root[1]-arch];
+    const p2=[tip[0]-ca*T.L*0.15+Math.sin(now/500+T.ph)*3, tip[1]-arch*0.6];
+    (isF?front:back).push([cub(root,p1,p2,tip,16),T.r0]);
+  });
+  for(const A of AIRT){   // 어깨에서 허공으로 꿈틀대는 촉수
+    const t=now/1000, root=[cx+A.side*2+sway, cy-6+bob];
+    const tip=[root[0]+A.side*(A.len+4*Math.sin(t*1.3+A.ph)), root[1]-10+6*Math.sin(t*1.9+A.ph)];
+    const p1=[root[0]+A.side*10, root[1]+4+4*Math.sin(t*2.6+A.ph)];
+    const p2=[tip[0]-A.side*9, tip[1]-7+5*Math.cos(t*2.2+A.ph)];
+    back.push([cub(root,p1,p2,tip,16),1.1]);
   }
-  const open=(dev&&now-dev.t0<520)||(roar&&now-roar.t0<700);
-  ctx.drawImage(BODY[open?1:0],Math.round(cx-24),Math.round(cy-26+bob));
-  if(now-P.hurtT<140){ ctx.globalAlpha=0.45; ellipse(cx,cy+2+bob,17,15,'#ff3b30'); ctx.globalAlpha=1; }
+  for(const [pts,r0] of back) drawTentacle(pts,r0,0.5);
+  const open=(dev&&now-dev.t0<520)||(roar&&now-roar.t0<900);
+  const bx=Math.round(cx-24+sway), by=Math.round(cy-26+bob);
+  ctx.drawImage(BODY[open?1:0],bx,by);
+  // 눈 1: 마우스를 노려봄 / 눈 2: 가장 가까운 적을 노려봄 (제멋대로 흔들림)
+  const s1=Math.floor(now/650), s2=Math.floor(now/430);
+  const ea=[bx+bodyCX(17)-5, by+17];
+  const la=lookVec(ea[0],ea[1],mouse.in?mouse.x:ea[0],mouse.in?mouse.y:ea[1]+20,[(hash(s1,1)-0.5)*0.5,(hash(s1,2)-0.5)*0.5]);
+  drawEye(ea[0],ea[1],4.5,la[0],la[1]);
+  let tgt=null,bd=1e9; for(const e of enemies){ const d=hyp(e.x,e.y); if(d<bd){bd=d;tgt=e;} }
+  const eb=[bx+bodyCX(25)+6, by+25], j2=[(hash(s2,3)-0.5)*0.9,(hash(s2,4)-0.5)*0.9];
+  const lb=tgt?lookVec(eb[0],eb[1],tgt.x*CS+8,tgt.y*CS+8,j2):j2;
+  drawEye(eb[0],eb[1],3.2,lb[0],lb[1]);
+  for(const [pts,r0] of front) drawTentacle(pts,r0,0.5);
+  if(now-P.hurtT<140){ ctx.globalAlpha=0.55; ctx.drawImage(BODY_RED[open?1:0],bx,by); ctx.globalAlpha=1; }
 
   // 내려찍기 촉수
   if(slam){
     const t=now-slam.t0, dx=Math.cos(slam.ang), dy=Math.sin(slam.ang);
-    const bx=cx+dx*10, by=cy+dy*6+2;
+    const sx=cx+dx*4, sy=cy+2;
     if(t<150){
-      const k=t/150, tipx=cx+dx*(18+8*k), tipy=cy+dy*(14+6*k)-10-12*k;
-      drawTentacle(bez(bx,by,cx+dx*14,cy-14,tipx,tipy,10),4.5,1.8);
-      ellipse(cx+dx*40,cy+dy*40+2,3+k*4,1+k*2,'rgba(0,0,0,0.25)');
+      const k=t/150, tipx=cx+dx*(18+8*k), tipy=cy+dy*(14+6*k)-12-14*k;
+      drawTentacle(cub([sx,sy],[sx+dx*6,sy-10],[tipx-dx*4,tipy-6],[tipx,tipy],14),3.2,1.1);
+      ellipse(cx+dx*40,cy+dy*40+2,3+k*4,1+k*2,'rgba(0,0,0,0.28)');
     } else if(t<520){
-      const k=t<380?1:1-(t-380)/140, len=40*k;
-      const tipx=cx+dx*len, tipy=cy+dy*len;
-      drawTentacle(bez(bx,by,cx+dx*len*0.5,cy+dy*len*0.5-8,tipx,tipy,12),4.5,2.2);
+      const k=t<380?1:1-(t-380)/140, len=40*k, tipx=cx+dx*len, tipy=cy+dy*len;
+      drawTentacle(cub([sx,sy],[sx+dx*len*0.3,sy-14],[tipx-dx*6,tipy-8],[tipx,tipy],16),3.2,1.4);
     } else slam=null;
   }
   // 포식 촉수
   if(dev){
-    const t=now-dev.t0, mx=cx, my=cy+10+bob;
+    const t=now-dev.t0, mx=bx+bodyCX(33), my=by+33;
     let k; if(t<120)k=t/120; else if(t<360)k=1-(t-120)/240; else {dev=null;k=-1;}
     if(k>=0){
       const tipx=lerp(mx,dev.tx,k), tipy=lerp(my,dev.ty,k);
-      drawTentacle(bez(mx,my,(mx+tipx)/2,(my+tipy)/2-6,tipx,tipy,10),3.8,2);
+      drawTentacle(bez(mx,my,(mx+tipx)/2,(my+tipy)/2-8,tipx,tipy,12),2.6,1.3);
       if(dev.killed&&t>=120){ ctx.globalAlpha=Math.max(0.2,k); ctx.drawImage(SPR[dev.type],Math.round(tipx-8),Math.round(tipy-10)); ctx.globalAlpha=1; }
-      // 이빨 집게
       rect(tipx-2,tipy-2,1,2,'#f0f0f0'); rect(tipx+1,tipy-2,1,2,'#f0f0f0');
     }
   }
@@ -786,14 +903,14 @@ function render(){
     ellipse(v.x*CS+8,v.y*CS+14,6-Math.min(3,v.hop/3),2,'rgba(0,0,0,0.38)');
     const X=Math.round(ox+jx), Y=Math.round(oy+jy);
     // 킹 보호막
-    if(e.t==='K'&&enemies.length-1>=8){ const p=Math.floor(now/160)%8; for(let i=0;i<8;i++){ if((i+p)%2)continue; const a=i/8*Math.PI*2; rect(X+8+Math.cos(a)*8,Y+9+Math.sin(a)*7,1,1,'#e8e8e8'); } }
+    if(e.t==='K'&&enemies.length-1>=8){ const p=Math.floor(now/160)%8; for(let i=0;i<8;i++){ if((i+p)%2)continue; const a=i/8*Math.PI*2; rect(X+8+Math.cos(a)*8,Y+9+Math.sin(a)*7,1,1,'#1e1e1e'); } }
     // 가속 잔상
     if(e.haste>0&&Math.floor(now/80)%2){ ctx.globalAlpha=0.25; ctx.drawImage(SPR[e.t],X-2,Y); ctx.globalAlpha=1; }
     ctx.drawImage(SPR[e.t],X,Y);
-    if(now-e.flashT<90) ctx.drawImage(SPRW[e.t],X,Y);
+    if(now-e.flashT<90){ ctx.globalAlpha=0.75; ctx.drawImage(SPRF[e.t],X,Y); ctx.globalAlpha=1; }
     drawWeapon(e,X,Y,now);
     // 패닉 표시
-    if(e.panic>0){ for(let i=0;i<3;i++){ const a=now/180+i*2.09; rect(X+8+Math.cos(a)*4,Y-1+Math.sin(a)*1.5,1,1,'#f4f4f4'); } }
+    if(e.panic>0){ for(let i=0;i<3;i++){ const a=now/180+i*2.09; rect(X+8+Math.cos(a)*4,Y-1+Math.sin(a)*1.5,1,1,'#111111'); } }
     // 체력 바
     if(e.hp<e.max){ rect(X+2,Y-3,12,2,'#000'); rect(X+2,Y-3,Math.max(1,Math.round(12*e.hp/e.max)),1,'#e9e9e9'); rect(X+2,Y-2,Math.max(1,Math.round(12*e.hp/e.max)),1,'#9a9a9a'); }
   }
@@ -864,9 +981,9 @@ function tooltip(){
 }
 
 // ================= 흐름 =================
-function start(){ reset(); state='play'; startT=performance.now(); $('ov').style.display='none'; }
+function start(){ initAudio(); reset(); state='play'; startT=performance.now(); $('ov').style.display='none'; }
 function endGame(win){
-  state=win?'win':'over'; endT=performance.now();
+  state=win?'win':'over'; endT=performance.now(); win?SFX.win():SFX.lose();
   const s=((endT-startT)/1000).toFixed(1);
   $('ovT').textContent=win?'체크메이트!':'괴수가 쓰러졌다';
   $('ovP').innerHTML=(win?'적 킹을 무너뜨렸습니다.':'다시 도전해 보세요.')+`<br>처치 ${deaths} · 시간 ${s}초`;
@@ -877,13 +994,16 @@ function togglePause(){
   if(state==='play'){ state='pause'; $('ovT').textContent='일시정지'; $('ovP').innerHTML='P 키나 버튼을 눌러 계속하기'; $('go').textContent='계속'; $('ov').style.display='flex'; }
   else if(state==='pause'){ state='play'; $('ov').style.display='none'; }
 }
+$('snd').onclick=e=>{ initAudio(); setMute(!muted); e.currentTarget.blur(); };
 $('go').onclick=()=>{ if(state==='pause') togglePause(); else start(); };
 
 addEventListener('keydown',e=>{
   if(['ArrowUp','ArrowDown','ArrowLeft','ArrowRight','Space'].includes(e.code)) e.preventDefault();
   keys.add(e.code);
   if(e.repeat)return;
-  if(e.code==='KeyE') doDevour();
+  initAudio();
+  if(e.code==='KeyM') setMute(!muted);
+  else if(e.code==='KeyE') doDevour();
   else if(e.code==='KeyR') doRoar();
   else if(e.code==='KeyP'||e.code==='Escape') togglePause();
   else if(e.code==='Enter'&&(state==='menu'||state==='over'||state==='win')) start();
@@ -898,10 +1018,11 @@ function setMouse(ev){
   mouse.in=mouse.x>=0&&mouse.y>=0&&mouse.x<W&&mouse.y<W;
 }
 addEventListener('mousemove',setMouse);
-cv.addEventListener('mousedown',ev=>{ setMouse(ev); if(ev.button===0) doSlam(); });
+cv.addEventListener('mousedown',ev=>{ initAudio(); setMouse(ev); if(ev.button===0) doSlam(); });
 cv.addEventListener('contextmenu',e=>e.preventDefault());
 
 // ================= 루프 =================
+setMute(muted);
 reset();
 let acc=0, last=performance.now();
 function frame(now){
