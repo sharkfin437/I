@@ -1,0 +1,133 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>네온 스네이크</title>
+<meta name="claude:search" content="브라우저에서 바로 하는 스네이크 게임입니다. 방향키, WASD, 스와이프나 화면 버튼으로 뱀을 움직여 먹이를 먹고 길어지며, 벽이나 자기 몸에 부딪히면 끝납니다. 어두운 배경에 네온 색상 스타일이며 최고 점수가 저장됩니다. 뱀 게임, Snake, 아케이드 게임이라고도 부릅니다.">
+<style>
+  *{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
+  html,body{margin:0;height:100%;background:#0b0e1a;color:#e8ecff;font-family:system-ui,-apple-system,"Noto Sans KR",sans-serif;overflow:hidden;touch-action:none}
+  .wrap{height:100%;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:12px;padding:12px}
+  h1{margin:0;font-size:22px;letter-spacing:.08em;color:#5cffd0;text-shadow:0 0 12px #5cffd088}
+  .hud{display:flex;gap:24px;font-size:15px;color:#9aa3d6}
+  .hud b{color:#fff;font-size:18px}
+  .board{position:relative;width:min(92vw,62vh,480px);aspect-ratio:1}
+  canvas{width:100%;height:100%;display:block;border-radius:14px;background:#10142a;box-shadow:0 0 0 2px #23305e,0 0 40px #5cffd01f}
+  .overlay{position:absolute;inset:0;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:10px;background:#0b0e1acc;border-radius:14px;text-align:center}
+  .overlay h2{margin:0;font-size:26px}
+  .overlay p{margin:0;color:#9aa3d6;font-size:14px;line-height:1.5}
+  button{font:inherit;cursor:pointer}
+  .go{background:#5cffd0;color:#06251c;border:0;border-radius:999px;padding:12px 32px;font-weight:700;font-size:17px;box-shadow:0 0 20px #5cffd066}
+  .pad{display:grid;grid-template-columns:repeat(3,58px);grid-template-rows:repeat(2,52px);gap:6px}
+  .pad button{background:#1a2147;color:#cfd6ff;border:1px solid #2c3870;border-radius:12px;font-size:20px}
+  .pad button:active{background:#2c3870}
+  .pad .u{grid-column:2}.pad .l{grid-column:1;grid-row:2}.pad .d{grid-column:2;grid-row:2}.pad .r{grid-column:3;grid-row:2}
+  @media (hover:hover) and (pointer:fine){.pad{display:none}}
+</style>
+</head>
+<body>
+<div class="wrap">
+  <h1>NEON SNAKE</h1>
+  <div class="hud"><span>점수 <b id="sc">0</b></span><span>최고 <b id="hi">0</b></span></div>
+  <div class="board">
+    <canvas id="c" width="480" height="480"></canvas>
+    <div class="overlay" id="ov">
+      <h2 id="ovT">네온 스네이크</h2>
+      <p id="ovP">방향키 / WASD / 스와이프로 조작<br>스페이스바로 일시정지</p>
+      <button class="go" id="go">시작</button>
+    </div>
+  </div>
+  <div class="pad">
+    <button class="u" data-d="u">▲</button>
+    <button class="l" data-d="l">◀</button>
+    <button class="d" data-d="d">▼</button>
+    <button class="r" data-d="r">▶</button>
+  </div>
+</div>
+<script>
+(()=>{
+  const N=20, S=480/N, cv=document.getElementById('c'), cx=cv.getContext('2d');
+  const $=id=>document.getElementById(id);
+  let snake,dir,next,food,score,timer,state='idle',speed;
+  let hi=0; try{hi=+localStorage.getItem('snakeHi')||0}catch(e){}
+  $('hi').textContent=hi;
+  const V={u:[0,-1],d:[0,1],l:[-1,0],r:[1,0]};
+
+  function reset(){
+    snake=[[10,10],[9,10],[8,10]]; dir=next=V.r; score=0; speed=135;
+    $('sc').textContent=0; placeFood();
+  }
+  function placeFood(){
+    do{food=[Math.random()*N|0,Math.random()*N|0]}
+    while(snake.some(s=>s[0]==food[0]&&s[1]==food[1]));
+  }
+  function start(){
+    reset(); state='play'; $('ov').style.display='none';
+    clearInterval(timer); timer=setInterval(tick,speed); draw();
+  }
+  function setSpeed(){clearInterval(timer);timer=setInterval(tick,speed)}
+  function end(){
+    state='over'; clearInterval(timer);
+    if(score>hi){hi=score;$('hi').textContent=hi;try{localStorage.setItem('snakeHi',hi)}catch(e){}}
+    $('ovT').textContent='게임 오버';
+    $('ovP').innerHTML='점수 <b style="color:#fff">'+score+'</b>'+(score&&score>=hi?' · 신기록!':'');
+    $('go').textContent='다시 하기'; $('ov').style.display='flex';
+  }
+  function pause(){
+    if(state=='play'){state='pause';clearInterval(timer);$('ovT').textContent='일시정지';$('ovP').textContent='스페이스바나 버튼으로 계속';$('go').textContent='계속';$('ov').style.display='flex'}
+    else if(state=='pause'){state='play';$('ov').style.display='none';setSpeed()}
+  }
+  function tick(){
+    dir=next;
+    const h=[snake[0][0]+dir[0],snake[0][1]+dir[1]];
+    if(h[0]<0||h[1]<0||h[0]>=N||h[1]>=N||snake.some(s=>s[0]==h[0]&&s[1]==h[1])) return end();
+    snake.unshift(h);
+    if(h[0]==food[0]&&h[1]==food[1]){
+      score++; $('sc').textContent=score; placeFood();
+      if(speed>70&&score%3==0){speed-=6;setSpeed()}
+    } else snake.pop();
+    draw();
+  }
+  function steer(d){
+    const v=V[d]; if(!v) return;
+    if(v[0]==-dir[0]&&v[1]==-dir[1]) return; // 역방향 금지
+    next=v;
+  }
+  function draw(){
+    cx.clearRect(0,0,480,480);
+    cx.strokeStyle='#ffffff08'; cx.lineWidth=1;
+    for(let i=1;i<N;i++){cx.beginPath();cx.moveTo(i*S,0);cx.lineTo(i*S,480);cx.moveTo(0,i*S);cx.lineTo(480,i*S);cx.stroke()}
+    if(!snake) return;
+    cx.shadowBlur=18; cx.shadowColor='#ff4d8d'; cx.fillStyle='#ff4d8d';
+    cx.beginPath(); cx.arc(food[0]*S+S/2,food[1]*S+S/2,S*.35,0,7); cx.fill();
+    cx.shadowColor='#5cffd0';
+    snake.forEach((s,i)=>{
+      cx.fillStyle=i==0?'#b8fff0':'#5cffd0';
+      cx.globalAlpha=Math.max(.45,1-i*.025);
+      const p=i==0?1:2;
+      cx.beginPath(); cx.roundRect(s[0]*S+p,s[1]*S+p,S-p*2,S-p*2,6); cx.fill();
+    });
+    cx.globalAlpha=1; cx.shadowBlur=0;
+  }
+  $('go').onclick=()=>state=='pause'?pause():start();
+  addEventListener('keydown',e=>{
+    const m={ArrowUp:'u',ArrowDown:'d',ArrowLeft:'l',ArrowRight:'r',w:'u',s:'d',a:'l',d:'r',W:'u',S:'d',A:'l',D:'r'};
+    if(m[e.key]){e.preventDefault();steer(m[e.key]);}
+    else if(e.key==' '){e.preventDefault();state=='play'||state=='pause'?pause():start()}
+    else if(e.key=='Enter'&&(state=='idle'||state=='over'))start();
+  });
+  document.querySelectorAll('.pad button').forEach(b=>b.addEventListener('pointerdown',e=>{e.preventDefault();steer(b.dataset.d)}));
+  let t0;
+  addEventListener('touchstart',e=>{t0=e.touches[0]},{passive:true});
+  addEventListener('touchend',e=>{
+    if(!t0||e.target.closest('button'))return;
+    const t=e.changedTouches[0],dx=t.clientX-t0.clientX,dy=t.clientY-t0.clientY;
+    if(Math.max(Math.abs(dx),Math.abs(dy))<24)return;
+    steer(Math.abs(dx)>Math.abs(dy)?(dx>0?'r':'l'):(dy>0?'d':'u'));
+  },{passive:true});
+  draw();
+})();
+</script>
+</body>
+</html>
