@@ -2,8 +2,8 @@
 <html lang="ko">
 <head>
 <meta charset="utf-8">
-<meta name="viewport" content="width=device-width, initial-scale=1">
-<title>촉수의 왕</title>
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no">
+<title>MONSTER KING</title>
 <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/galmuri@latest/dist/galmuri.css">
 <style>
   *{box-sizing:border-box}
@@ -49,6 +49,25 @@
   #dis{display:flex;gap:5px;flex-wrap:wrap;justify-content:center;max-width:640px;min-height:18px;font-size:10.5px}
   #dis span{background:#221d19;border:1px solid #000;box-shadow:inset 0 0 0 1px #4a3f36;padding:2px 6px;color:#d9d2c6;cursor:help}
   #msg{height:14px;font-size:12px;color:#d9d2c6}
+  #pad{display:none}
+  body.mobile{touch-action:none;-webkit-touch-callout:none}
+  body.mobile #wrap{justify-content:flex-start;gap:5px;padding:6px 6px 10px}
+  body.mobile #top{font-size:10.5px;gap:6px 10px}
+  body.mobile .bar{width:80px;height:10px}
+  body.mobile .pbtn{font-size:10px;padding:2px 6px}
+  body.mobile #skills{display:none}
+  body.mobile #dis{font-size:9.5px;max-height:30px;overflow:hidden}
+  body.mobile #msg{font-size:11px;height:13px}
+  body.mobile #pad{display:flex;width:100%;max-width:520px;flex:1;align-items:center;justify-content:space-between;padding:4px 14px 18px;touch-action:none}
+  .joy{position:relative;width:min(36vw,150px);aspect-ratio:1;border-radius:50%;background:radial-gradient(#2e2823,#14110e 70%);border:3px solid #000;box-shadow:inset 0 0 0 2px #4a3f36,0 4px 0 #000;touch-action:none}
+  .knob{position:absolute;left:50%;top:50%;width:44%;height:44%;margin:-22% 0 0 -22%;border-radius:50%;background:#e8e2d8;box-shadow:inset -4px -5px 0 #9a948a,inset 3px 3px 0 #fff,0 3px 0 #000;pointer-events:none}
+  .joy span{position:absolute;bottom:-17px;left:0;right:0;text-align:center;font-size:10.5px;color:#8f877c;pointer-events:none}
+  .joy .jcd{position:absolute;inset:0;border-radius:50%;background:rgba(0,0,0,.55);display:none;pointer-events:none}
+  .joy .jcdt{position:absolute;left:0;right:0;top:50%;margin-top:-7px;text-align:center;font-style:normal;font-size:12px;color:#fff;pointer-events:none}
+  .rcol{display:flex;flex-direction:column;align-items:center;gap:24px}
+  .skrow{display:flex;gap:8px}
+  body.mobile .sk{width:68px;height:46px;touch-action:none;cursor:pointer}
+  body.mobile .sk b{display:none}
   #tip{position:fixed;pointer-events:none;display:none;background:#0c0b0a;border:2px solid #000;box-shadow:inset 0 0 0 1px #6b5e52,4px 4px 0 rgba(0,0,0,.5);padding:8px 10px;font-size:11px;line-height:1.75;color:#d6cfc4;max-width:280px;z-index:9}
   #tip h3{margin:0 0 4px;font-size:14px;color:#fff}
   #tip .sp{margin-top:4px;padding-top:4px;border-top:1px solid #3a332d;color:#ece6dc}
@@ -65,6 +84,7 @@
     <div>처치 <b id="kills">0</b></div>
     <button class="pbtn" id="snd">소리 켜짐 (M)</button>
     <button class="pbtn" id="info">적 정보 꺼짐 (N)</button>
+    <button class="pbtn" id="pauseBtn">일시정지</button>
   </div>
   <div id="stage">
     <canvas id="cv"></canvas>
@@ -74,6 +94,13 @@
     <div class="sk" id="sk0"><div class="cd"></div><em></em><b>좌클릭</b><span>내려찍기</span></div>
     <div class="sk" id="sk1"><div class="cd"></div><em></em><b>E</b><span>포식</span></div>
     <div class="sk" id="sk2"><div class="cd"></div><em></em><b>R</b><span>포효</span></div>
+  </div>
+  <div id="pad">
+    <div class="joy" id="joyL"><div class="knob"></div><span>이동</span></div>
+    <div class="rcol">
+      <div class="joy" id="joyR"><div class="knob"></div><span>공격</span><i class="jcd"></i><em class="jcdt"></em></div>
+      <div class="skrow" id="mobSk"></div>
+    </div>
   </div>
   <div id="dis"></div>
   <div id="msg"></div>
@@ -112,7 +139,12 @@ const BAYER=[[0,8,2,10],[12,4,14,6],[3,11,1,9],[15,7,13,5]];
 const fmt=v=>{ v=Math.round(v*10)/10; return Number.isInteger(v)?String(v):v.toFixed(1); };
 const sec=t=>fmt(t/TPS)+'초';
 
+const MOBILE=matchMedia('(pointer: coarse)').matches;
+if(MOBILE) document.body.classList.add('mobile');
+let joyMove=[0,0], tapTipUntil=0;
+const joyAim={active:false,ang:0,mag:0};
 function fit(){
+  if(MOBILE){ const s=Math.max(0.8,Math.min(innerWidth-12, innerHeight*0.56)/W); cv.style.width=cv.style.height=(W*s)+'px'; return; }
   const avail=Math.min(innerWidth-24, innerHeight-190);
   let s=avail/W; s = s>=2 ? Math.floor(s) : Math.max(1,s);
   cv.style.width=cv.style.height=(W*s)+'px';
@@ -158,17 +190,17 @@ const DIS=[
  {id:'hardking',t:0,name:'단단한 킹',desc:'적 킹의 체력이 3 증가합니다.'},
  {id:'fast',t:0,name:'재빠른 움직임',desc:'모든 적의 이동 주기와 공격 주기가 0.5초 빨라집니다.'},
  {id:'turret',t:0,name:'괴물 헌터',desc:'적 진영의 랜덤한 위치에 감시포탑을 설치합니다. 감시포탑은 10초마다 괴물을 쏴서 무조건 1의 피해를 입힙니다.'},
- {id:'sharp',t:1,name:'날카로운 총알',desc:'적 비숍·퀸 계열의 공격력이 50% 증가합니다.'},
+ {id:'sharp',t:1,name:'날카로운 총알',desc:'적 비숍·퀸 계열의 공격력이 35% 증가합니다.'},
  {id:'morale',t:1,name:'사기 증진',desc:'적이 받는 패닉 효과가 50% 감소합니다.'},
  {id:'shield',t:1,name:'방패병 지원',desc:'라운드 시작 20초 뒤 킹과 가장 가까운 빈칸에 방패병 2명을 투하합니다. 방패병이 남아 있으면 킹을 죽일 수 없습니다.'},
- {id:'sleep',t:1,name:'수면제',desc:'라운드 시작 12.5초 뒤 괴수가 잠들어 3.5초간 움직이지 못합니다.'},
+ {id:'sleep',t:2,name:'수면제',desc:'라운드 시작 12.5초 뒤 괴수가 잠들어 3.5초간 움직이지 못합니다. (중복 시 잠자는 시간 +1초)'},
  {id:'promo',t:1,name:'승진 욕구',desc:'모든 적 폰의 이동 거리가 2배가 되고 이동 주기가 20% 빨라집니다.'},
  {id:'crows',t:1,name:'작물 파괴자',desc:'적 진영의 랜덤한 위치에 까마귀 8마리를 소환합니다.'},
  {id:'harvest',t:1,name:'풍작!',desc:'5초마다 적 진영의 랜덤한 위치에 폰 2마리를 투하합니다.'},
  {id:'more',t:2,name:'많으면 많을수록 좋지!',desc:'적 진영에 퀸과 나이트를 한 마리씩 추가합니다.'},
- {id:'blackout',t:2,name:'정전',desc:'6~6.5초마다 화면이 1초간 어두워집니다.'},
+ {id:'blackout',t:1,name:'정전',desc:'6~6.5초마다 화면이 1초간 어두워집니다.'},
  {id:'faster',t:2,name:'더 빨리!',desc:'적의 이동 주기가 40% 빨라집니다.'},
- {id:'seal',t:2,name:'봉인',desc:'적 퀸 하나를 30초 동안 봉인합니다. 30초 뒤 그 퀸은 광폭의 여제로 변합니다.'},
+ {id:'seal',t:2,name:'봉인',desc:'적 퀸 하나를 30초 동안 봉인합니다. 봉인된 퀸은 무적이며, 30초 뒤 광폭의 여제로 변합니다.'},
  {id:'iamking',t:2,name:'난 킹이다.',desc:'적 킹의 체력이 10, 피해량이 3 증가하고 8방향 4칸 공격(대기 2초)이 생기며 이동 주기가 4~5초가 됩니다. 킹이 3칸 이상 떨어지면 다가오고, 3칸보다 가까우면 물러납니다. 두 번째부터는 체력 8, 피해량 2만 증가합니다.'},
  {id:'ogre',t:2,name:'오우거',desc:'적 진영에 2×2 크기의 오우거를 소환합니다. 오우거는 피해를 3번 받을 때마다 체력을 2 회복합니다.'},
  {id:'oath',t:2,name:'충성 맹세',desc:'필드의 모든 비숍(나중에 생기는 비숍 포함)이 성기사로 변합니다.'},
@@ -181,8 +213,7 @@ function resetDC(){ DC={}; for(const d of DIS) DC[d.id]=0; }
 resetDC();
 function rollDisaster(){
   const r=Math.random()*100;
-  const tier = r<40?0 : r<70?1 : r<85?2 : r<90?3 : -1;   // 나머지 10% = 재앙 없음
-  if(tier<0) return null;
+  const tier = r<40?0 : r<70?1 : r<90?2 : 3;   // 쉬움 40 · 보통 30 · 어려움 20 · 매우 어려움 10
   return pick(DIS.filter(d=>d.t===tier));
 }
 
@@ -458,7 +489,7 @@ function initAudio(){
     if(AC.state==='suspended') AC.resume();
   }catch(e){ AC=null; }
 }
-function setMute(m){ muted=m; try{localStorage.setItem('tkMute',m?'1':'0');}catch(e){} if(MASTER) MASTER.gain.value=m?0:0.55; $('snd').textContent=m?'소리 꺼짐 (M)':'소리 켜짐 (M)'; }
+function setMute(m){ muted=m; try{localStorage.setItem('tkMute',m?'1':'0');}catch(e){} if(MASTER) MASTER.gain.value=m?0:0.55; $('snd').textContent=(m?'소리 꺼짐':'소리 켜짐')+(MOBILE?'':' (M)'); }
 function env(g,t0,a,dur,vol){ g.gain.setValueAtTime(0.0001,t0); g.gain.exponentialRampToValueAtTime(vol,t0+a); g.gain.exponentialRampToValueAtTime(0.0001,t0+dur); }
 function tone(o){
   if(!AC||muted)return;
@@ -561,7 +592,7 @@ function mkE(t,x,y){
   const e={t,s:d.s||1,x,y,hp:d.hp,max:d.hp,atk:d.atk,mvR:d.mv,atR:d.at,windS:d.wind,
     mt:Infinity,at:Infinity,ready:false,wind:null,panic:0,haste:0,anim:null,flashT:-1e9,lunge:null,
     id:uid++,sealed:0,hits:0,spT:0,aim:Math.PI/2};
-  if(GUNNERS.includes(t)) e.atk=d.atk*Math.pow(1.5,DC.sharp);
+  if(GUNNERS.includes(t)) e.atk=d.atk*Math.pow(1.35,DC.sharp);
   if(t==='K'){
     e.max=e.hp=10+3*DC.hardking+(DC.iamking?10+8*(DC.iamking-1):0);
     if(DC.iamking){ e.atk=3+2*(DC.iamking-1); e.mvR=[80,100]; e.atR=[120,160]; e.windS=2; }
@@ -809,6 +840,7 @@ function hurtE(e,amount,swallow){
     e.haste=100;
     if(enemies.length-1>=8){ e.flashT=now; pop(px_,py_,'0','#9a9a9a'); SFX.clink(); return {killed:false}; }
   }
+  if(e.sealed>0){ e.flashT=now; pop(px_,py_,'0','#9a9a9a'); SFX.clink(); return {killed:false}; }
   const before=e.hp; e.hp-=amount; e.flashT=now; SFX.hit();
   pop(px_,py_,'-'+fmt(amount),'#ffffff');
   if(e.t==='K'&&e.hp<=0&&enemies.some(o=>o.t==='S')){ e.hp=1; SFX.clink(); return {killed:false}; }
@@ -840,6 +872,7 @@ function inputDir(){
   if(keys.has('KeyS')||keys.has('ArrowDown'))dy+=1;
   if(keys.has('KeyA')||keys.has('ArrowLeft'))dx-=1;
   if(keys.has('KeyD')||keys.has('ArrowRight'))dx+=1;
+  if(joyMove[0]||joyMove[1]) return joyMove.slice();
   return [dx,dy];
 }
 function canPlace(x,y){
@@ -864,12 +897,12 @@ function pRender(){
   return {x:lerp(P.mv.fx,P.mv.tx,f), y:lerp(P.mv.fy,P.mv.ty,f)};
 }
 function angDiff(a,b){ let d=a-b; while(d>Math.PI)d-=2*Math.PI; while(d<-Math.PI)d+=2*Math.PI; return Math.abs(d); }
-function aimAngle(){ const r=pRender(); return Math.atan2(mouse.y-(r.y*CS+8), mouse.x-(r.x*CS+8)); }
+function aimAngle(){ if(joyAim.active) return joyAim.ang; const r=pRender(); return Math.atan2(mouse.y-(r.y*CS+8), mouse.x-(r.x*CS+8)); }
 
-function doSlam(){
+function doSlam(ang){
   if(state!=='play'||P.cd.slam>0)return;
   P.cd.slam=40; SFX.slamUp();
-  slam={t0:performance.now(),ang:aimAngle(),hitTick:tickN+3,done:false,cells:null};
+  slam={t0:performance.now(),ang:ang??aimAngle(),hitTick:tickN+3,done:false,cells:null};
 }
 function applySlam(){
   slam.done=true; slam.cells=cone(P.x,P.y,slam.ang); slam.hitT=performance.now(); SFX.slam();
@@ -903,7 +936,7 @@ function tick(){
   tickN++; rt++;
   for(const k in P.cd) if(P.cd[k]>0)P.cd[k]--;
   // 라운드 이벤트 (재앙)
-  if(DC.sleep){ if(rt===190){ sleepWarn=true; SFX.yawn(); } if(rt===250){ sleepWarn=false; P.sleep=70*DC.sleep; flashMsg('괴수가 잠들었습니다... ('+fmt(3.5*DC.sleep)+'초)'); } }
+  if(DC.sleep){ if(rt===190){ sleepWarn=true; SFX.yawn(); } if(rt===250){ sleepWarn=false; P.sleep=70+20*(DC.sleep-1); flashMsg('괴수가 잠들었습니다... ('+fmt(P.sleep/TPS)+'초)'); } }
   if(DC.shield&&rt===400){
     const k=enemies.find(e=>e.t==='K');
     for(let i=0;i<2*DC.shield;i++){
@@ -1039,7 +1072,7 @@ function drawPlayer(now){
   const r=pRender(), cx=r.x*CS+8, cy=r.y*CS+8;
   let mv=null, prog=0;
   if(P.mv){ const dx=P.mv.tx-P.mv.fx, dy=P.mv.ty-P.mv.fy, l=Math.hypot(dx,dy); mv=[dx/l,dy/l]; prog=(P.mv.t+alpha)/10; }
-  const aim=mouse.in?Math.atan2(mouse.y-cy,mouse.x-cx):Math.atan2(P.face[1],P.face[0]);
+  const aim=joyAim.active?joyAim.ang:(mouse.in&&!MOBILE)?Math.atan2(mouse.y-cy,mouse.x-cx):Math.atan2(P.face[1],P.face[0]);
   const open=(dev&&now-dev.t0<520)||(roar&&now-roar.t0<900)||(slam&&now-slam.t0<400);
   const {bx,by}=drawFigure(cx,cy,{light:false,aim,mv,prog,open,hurt:now-P.hurtT<140,seed:0},now);
   // 잠
@@ -1159,7 +1192,7 @@ function render(){
   if(!P){ ctx.setTransform(1,0,0,1,0,0); return; }
 
   // 내려찍기 조준 범위 (진하게)
-  if(state==='play'&&mouse.in){
+  if(state==='play'&&((mouse.in&&!MOBILE)||joyAim.active)){
     const cells=cone(P.x,P.y,aimAngle()), ready=P.cd.slam===0;
     for(const c of cells){
       ctx.globalAlpha=ready?0.42:0.16; rect(c.x*CS,c.y*CS,16,16,'#ffffff');
@@ -1218,6 +1251,16 @@ function render(){
   parts=parts.filter(p=>{ const t=(now-p.t0)/p.life; if(t>=1)return false; p.vy+=p.g; p.x+=p.vx; p.y+=p.vy; ctx.globalAlpha=1-t*t; rect(p.x,p.y,p.s,p.s,p.c); ctx.globalAlpha=1; return true; });
   pops=pops.filter(p=>{ const t=(now-p.t0)/800; if(t>=1)return false; text(p.s,p.x,p.y-t*12,p.c); return true; });
   // 정전
+  if((sleepWarn||P.sleep>0)&&state==='play'){
+    let lid;
+    if(P.sleep>0) lid=0.9+0.05*Math.sin(now/400);
+    else { const k=clamp((rt+alpha-190)/60,0,1), ph=Math.sin(k*Math.PI*(2+k*7)); lid=Math.max(0,ph)*(0.25+0.65*k)+k*0.12; }
+    ctx.setTransform(1,0,0,1,0,0);
+    const h=Math.round(W/2*lid);
+    ctx.fillStyle='#000'; ctx.fillRect(0,0,W,h); ctx.fillRect(0,W-h,W,h);
+    for(let i=0;i<10;i++){ ctx.globalAlpha=0.55*(1-i/10); ctx.fillRect(0,h+i*2,W,2); ctx.fillRect(0,W-h-i*2-2,W,2); }
+    ctx.globalAlpha=1;
+  }
   if(dark>0&&state==='play'){ const k=Math.min(1,dark/3,(20-dark+1)/3); ctx.setTransform(1,0,0,1,0,0); ctx.globalAlpha=0.93*k; ctx.fillStyle='#000'; ctx.fillRect(0,0,W,W); ctx.globalAlpha=1; }
   ctx.setTransform(1,0,0,1,0,0);
   hud();
@@ -1235,7 +1278,7 @@ function hud(){
   const cds=[[P.cd.slam,40],[P.cd.dev,100],[P.cd.roar,600]];
   cds.forEach(([v,m],i)=>{ const el=$('sk'+i); el.querySelector('.cd').style.height=(v/m*100)+'%'; el.querySelector('em').textContent=v>0?(v/TPS).toFixed(1):''; });
   if(msgT&&performance.now()-msgT>2200){ $('msg').textContent=''; msgT=0; }
-  tooltip();
+  tooltip(); mobileHud();
 }
 function renderDis(){
   const list=DIS.filter(d=>DC[d.id]>0);
@@ -1265,16 +1308,16 @@ function baseSpec(t){
 }
 let showInfo=false;
 try{ showInfo=localStorage.getItem('tkInfo')==='1'; }catch(e){}
-function setInfo(v){ showInfo=v; try{localStorage.setItem('tkInfo',v?'1':'0');}catch(e){} $('info').textContent=v?'적 정보 켜짐 (N)':'적 정보 꺼짐 (N)'; }
+function setInfo(v){ showInfo=v; try{localStorage.setItem('tkInfo',v?'1':'0');}catch(e){} $('info').textContent=(v?'적 정보 켜짐':'적 정보 꺼짐')+(MOBILE?'':' (N)'); }
 function tooltip(){
   const tip=$('tip');
-  const e=showInfo&&(state==='play'||state==='pause')&&mouse.in?enemyAt(mouse.cx,mouse.cy):null;
+  const e=showInfo&&(state==='play'||state==='pause')&&mouse.in&&(!MOBILE||performance.now()<tapTipUntil)?enemyAt(mouse.cx,mouse.cy):null;
   if(!e){ tip.style.display='none'; return; }
   let h=`<h3>${DEF[e.t].name}</h3>`+entitySpec(e);
   const st=[];
   if(e.panic>0) st.push('패닉 '+fmt(e.panic/TPS)+'초');
   if(e.haste>0) st.push('가속 '+fmt(e.haste/TPS)+'초');
-  if(e.sealed>0) st.push('봉인 '+fmt(e.sealed/TPS)+'초 (풀리면 광폭의 여제로 변함)');
+  if(e.sealed>0) st.push('봉인 '+fmt(e.sealed/TPS)+'초 · 무적 (풀리면 광폭의 여제로 변함)');
   if(e.t==='K'&&enemies.length-1>=8) st.push('왕위 지키기 발동 중 (아군 '+(enemies.length-1)+')');
   if(e.t==='K'&&enemies.some(o=>o.t==='S')) st.push('방패병의 국왕 보호 중');
   if(e.t==='O') st.push('고통 흡수 '+(e.hits%3)+' / 3');
@@ -1296,10 +1339,10 @@ function showOv(html){ ov.innerHTML='<div class="inner">'+html+'</div>'; ov.styl
 function hideOv(){ ov.style.display='none'; }
 function showMenu(){
   state='menu';
-  showOv(`<h1>촉수의 왕</h1>
+  showOv(`<h1>MONSTER KING</h1>
     <p>거대 촉수 괴수를 탄 킹으로 적 진영을 쓸어버리세요.<br>
-    이동: W A S D / 방향키 (두 키 동시 = 대각선)<br>
-    좌클릭: 내려찍기 · E: 포식 · R: 포효 · P: 일시정지 · M: 소리<br>N: 적에게 마우스를 올리면 정보 보기 (켜기/끄기)<br>
+    ${MOBILE?`왼쪽 조이스틱: 이동<br>오른쪽 조이스틱: 방향을 잡고 떼면 내려찍기 (톡 치면 가까운 적 방향)<br>포식 · 포효 버튼으로 스킬 사용<br>적 정보를 켜고 적을 탭하면 정보를 볼 수 있어요<br>`:`이동: W A S D / 방향키 (두 키 동시 = 대각선)<br>
+    좌클릭: 내려찍기 · E: 포식 · R: 포효 · P: 일시정지 · M: 소리<br>N: 적에게 마우스를 올리면 정보 보기 (켜기/끄기)<br>`}
     빨갛게 빛나는 칸은 곧 공격이 날아옵니다.<br>
     적 킹을 쓰러뜨리면 다음 라운드로! 라운드마다 재앙이 쌓입니다.</p>
     ${SAVE.best?`<h2>최고 기록: 라운드 ${SAVE.best}</h2>`:''}
@@ -1393,8 +1436,47 @@ function setMouse(ev){
   mouse.in=mouse.x>=0&&mouse.y>=0&&mouse.x<W&&mouse.y<W;
 }
 addEventListener('mousemove',setMouse);
-cv.addEventListener('mousedown',ev=>{ initAudio(); setMouse(ev); if(ev.button===0) doSlam(); });
+cv.addEventListener('pointerdown',ev=>{
+  initAudio(); setMouse(ev);
+  if(ev.pointerType==='mouse'){ if(ev.button===0) doSlam(); }
+  else { tapTipUntil=performance.now()+2500; }   // 모바일: 적을 탭하면 정보 (적 정보 켜짐일 때)
+});
 cv.addEventListener('contextmenu',e=>e.preventDefault());
+
+
+// ================= 모바일 조작 =================
+function makeJoy(el,onMove,onEnd){
+  const knob=el.querySelector('.knob'); let id=null, cx=0, cy=0, R=1;
+  const upd=e=>{ let dx=e.clientX-cx, dy=e.clientY-cy; const len=Math.hypot(dx,dy)||1, m=Math.min(len,R*0.62);
+    knob.style.transform=`translate(${dx/len*m}px,${dy/len*m}px)`; onMove(Math.atan2(dy,dx),Math.min(1,len/R)); };
+  el.addEventListener('pointerdown',e=>{ e.preventDefault(); initAudio(); if(id!==null)return; id=e.pointerId; try{ el.setPointerCapture(id); }catch(_){}
+    const r=el.getBoundingClientRect(); cx=r.left+r.width/2; cy=r.top+r.height/2; R=r.width/2; upd(e); });
+  el.addEventListener('pointermove',e=>{ if(e.pointerId===id) upd(e); });
+  const end=e=>{ if(e.pointerId!==id)return; id=null; knob.style.transform=''; onEnd(); };
+  el.addEventListener('pointerup',end); el.addEventListener('pointercancel',end);
+}
+makeJoy($('joyL'),(a,m)=>{
+  if(m<0.25){ joyMove=[0,0]; return; }
+  const o=Math.round(a/(Math.PI/4)); joyMove=[Math.round(Math.cos(o*Math.PI/4)),Math.round(Math.sin(o*Math.PI/4))];
+},()=>{ joyMove=[0,0]; });
+makeJoy($('joyR'),(a,m)=>{ joyAim.active=m>=0.3; joyAim.ang=a; joyAim.mag=m; },()=>{
+  if(joyAim.mag>=0.3) doSlam(joyAim.ang);
+  else if(P&&state==='play'){ // 톡 치면 가장 가까운 적 방향으로
+    let best=null,bd=1e9; for(const e of enemies){ const c=center(e), d=Math.hypot(c.x-P.x,c.y-P.y); if(d<bd){bd=d;best=c;} }
+    doSlam(best?Math.atan2(best.y-P.y,best.x-P.x):Math.atan2(P.face[1],P.face[0]));
+  }
+  joyAim.active=false; joyAim.mag=0;
+});
+if(MOBILE){ $('mobSk').appendChild($('sk1')); $('mobSk').appendChild($('sk2')); }
+$('sk1').addEventListener('pointerdown',e=>{ e.preventDefault(); initAudio(); doDevour(); });
+$('sk2').addEventListener('pointerdown',e=>{ e.preventDefault(); initAudio(); doRoar(); });
+$('pauseBtn').onclick=e=>{ initAudio(); togglePause(); e.currentTarget.blur(); };
+function mobileHud(){
+  if(!MOBILE||!P)return;
+  const v=P.cd.slam, j=$('joyR');
+  j.querySelector('.jcd').style.display=v>0?'block':'none';
+  j.querySelector('.jcdt').textContent=v>0?(v/TPS).toFixed(1):'';
+}
 
 // ================= 루프 =================
 setMute(muted);
