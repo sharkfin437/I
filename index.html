@@ -64,6 +64,7 @@
     <div>남은 적 <b id="left">16</b></div>
     <div>처치 <b id="kills">0</b></div>
     <button class="pbtn" id="snd">소리 켜짐 (M)</button>
+    <button class="pbtn" id="info">적 정보 꺼짐 (N)</button>
   </div>
   <div id="stage">
     <canvas id="cv"></canvas>
@@ -951,47 +952,48 @@ for(let i=0;i<11;i++){ const a=i/11*Math.PI*2+0.3+(hash(i,7)-0.5)*0.5;
   TENTS.push({a,L:23+hash(i,3)*10,r0:1.8+hash(i,5)*0.8,ph:hash(i,9)*6.28,sp:0.7+hash(i,11)*0.6}); }
 const AIRT=[{side:-1,ph:0.3,len:15},{side:1,ph:2.1,len:17},{side:1,ph:4.0,len:12},{side:-1,ph:5.1,len:11}];
 
-// 벌레 머리 (키틴 껍질, 겹눈, 집게 턱, 더듬이)
-function drawBugHead(hx,hy,ang,open,light,now){
+// 데스웜 머리 (마디진 목, 원형 입, 여러 겹의 이빨, 벌어지는 턱 꽃잎)
+function drawWormHead(nx,ny,hx,hy,ang,open,light,now){
   const ca=Math.cos(ang), sa=Math.sin(ang), t=now/1000;
-  const C=light?{o:'#1a1a1a',r:['#6e6e6e','#8c8c8c','#aaaaaa','#c8c8c8','#e6e6e6'],eye:'#262626',eye2:'#3a3a3a',gl:'#ffffff',m:'#cfcfcf',ant:'#2a2a2a'}
-               :{o:'#000000',r:['#101010','#1d1d1d','#2d2d2d','#424242','#626262'],eye:'#030303',eye2:'#151515',gl:'#d0d0d0',m:'#6a6a6a',ant:'#0c0c0c'};
-  const Wp=(u,v)=>[hx+u*ca-v*sa, hy+u*sa+v*ca];
-  // 더듬이
-  for(const s of [-1,1]){
-    let prev=Wp(3.5,s*2);
-    for(let i=1;i<=10;i++){
-      const u=3.5+i*1.1, v=s*(2+i*0.65)+Math.sin(t*5.5+i*0.7+s*1.3)*0.32*i/3;
-      const p=Wp(u,v); line(prev[0],prev[1],p[0],p[1],C.ant); if(i%3===0) rect(p[0],p[1],1,1,C.m); prev=p;
-    }
+  const C=light?{o:'#1a1a1a',r:['#6e6e6e','#8c8c8c','#aaaaaa','#c8c8c8','#e6e6e6'],ring:'#5a5a5a',in:'#0a0a0a',th:'#2a2a2a',t1:'#ffffff',t2:'#bdbdbd'}
+               :{o:'#000000',r:['#0e0e0e','#1a1a1a','#282828','#3a3a3a','#565656'],ring:'#070707',in:'#000000',th:'#1e1414',t1:'#ece7de',t2:'#a39d93'};
+  const shade=(x,y,cx,cy,r)=>{ const dx=(x-cx)/r, dy=(y-cy)/r; let I=0.6-0.45*dx-0.5*dy; I+=(BAYER[y&3][x&3]/15-0.5)*0.25; return C.r[clamp(Math.round(I*4),0,4)]; };
+  const blob=(cx,cy,r)=>{ const R=Math.ceil(r)+1, bx=Math.round(cx), by=Math.round(cy);
+    for(let y=-R;y<=R;y++)for(let x=-R;x<=R;x++){ const d=Math.hypot(bx+x+0.5-cx,by+y+0.5-cy); if(d>r)continue;
+      rect(bx+x,by+y,1,1,d>r-1?C.o:shade(bx+x,by+y,cx,cy,r)); } };
+  // 마디진 목 (꿈틀거림)
+  const segs=5;
+  for(let i=0;i<segs;i++){
+    const k=i/segs, wig=Math.sin(t*6-i*1.1)*1.2;
+    const x=lerp(nx,hx,k)-sa*wig, y=lerp(ny,hy,k)+ca*wig;
+    blob(x,y,3.6+k*1.6);
+    // 마디 이음새
+    const r=3.6+k*1.6; for(let a=-1.2;a<=1.2;a+=0.3) rect(x+Math.cos(ang+Math.PI/2+a)*(r-1)*0.2-ca*(r-1)*0.6, y+Math.sin(ang+Math.PI/2+a)*(r-1)*0.2-sa*(r-1)*0.6,1,1,C.ring);
   }
-  // 집게 턱
-  const op=open?1:0.25+0.12*Math.sin(t*8);
-  for(const s of [-1,1]){
-    const pts=[]; for(let i=0;i<=7;i++){ const k=i/7; pts.push(Wp(5.5+k*7, s*(2.6+Math.sin(k*Math.PI)*1.5*(0.4+op)-k*k*(3.4-op*2.6)))); }
-    for(let i=0;i<pts.length;i++) disc(pts[i][0],pts[i][1],lerp(1.4,0.4,i/7)+0.8,C.o);
-    for(let i=0;i<pts.length;i++) disc(pts[i][0],pts[i][1],lerp(1.4,0.4,i/7),C.r[2]);
-    for(let i=1;i<pts.length-1;i+=2) rect(pts[i][0],pts[i][1]+(s>0?0:-1),1,1,C.m);
+  // 머리
+  const HR=7; blob(hx,hy,HR);
+  const op=open?1:0.35+0.1*Math.sin(t*5);
+  const mx=hx+ca*2, my=hy+sa*2;            // 입은 바라보는 쪽으로 쏠림
+  // 턱 꽃잎 4장 (열리면 바깥으로 젖혀짐)
+  for(let k=0;k<4;k++){
+    const a=ang+Math.PI/4+k*Math.PI/2+Math.sin(t*3+k)*0.08;
+    const len=3+op*5, base=[mx+Math.cos(a)*2.5,my+Math.sin(a)*2.5];
+    const tip=[base[0]+Math.cos(a)*len*0.9+ca*(1-op)*3, base[1]+Math.sin(a)*len*0.9+sa*(1-op)*3];
+    const pts=bez(base[0],base[1],(base[0]+tip[0])/2+ca*2,(base[1]+tip[1])/2+sa*2,tip[0],tip[1],6);
+    for(let i=0;i<pts.length;i++) disc(pts[i][0],pts[i][1],lerp(2.2,0.6,i/6)+0.8,C.o);
+    for(let i=0;i<pts.length;i++) disc(pts[i][0],pts[i][1],lerp(2.2,0.6,i/6),C.r[2]);
+    for(let i=1;i<pts.length;i+=2) rect(pts[i][0]-Math.cos(a)*0.8,pts[i][1]-Math.sin(a)*0.8,1,1,C.t2);   // 꽃잎 안쪽 가시
+    rect(tip[0],tip[1],1,1,C.t1);
   }
-  // 머리 껍질
-  const R=9, bx=Math.round(hx), by=Math.round(hy);
-  for(let y=-R;y<=R;y++)for(let x=-R;x<=R;x++){
-    const dx=bx+x+0.5-hx, dy=by+y+0.5-hy, u=dx*ca+dy*sa, v=-dx*sa+dy*ca;
-    const e=(u-0.4)**2/(7**2)+v*v/(5.2**2); if(e>1)continue;
-    let col;
-    if(e>0.74) col=C.o;
-    else{
-      let I=0.55-0.32*(dx/5)-0.38*(dy/4.5);
-      if(Math.abs(u+1.8)<0.55||Math.abs(u-2.6)<0.45) I-=0.3;     // 마디 이음새
-      if(Math.abs(v)<0.45&&u<3) I+=0.22;                           // 가운데 능선
-      I+=(BAYER[(by+y)&3][(bx+x)&3]/15-0.5)*0.25;
-      col=C.r[clamp(Math.round(I*4),0,4)];
-      for(const s of [-1,1]){ const d2=(u-1.8)**2+(v-s*3.3)**2;
-        if(d2<3){ col=((bx+x+by+y)&1)?C.eye:C.eye2; if(d2<0.5&&((x+y)&1)) col=C.eye2; } }
-    }
-    rect(bx+x,by+y,1,1,col);
-  }
-  for(const s of [-1,1]){ const g=Wp(1.3,s*2.8); rect(g[0],g[1],1,1,C.gl); }
+  // 원형 입 + 여러 겹의 이빨
+  const m=3+op*2.4;
+  disc(mx,my,m+0.8,C.o); disc(mx,my,m,C.in); disc(mx,my,m*0.45,C.th);
+  const rot=t*0.8;
+  for(let i=0;i<12;i++){ const a=rot+i/12*Math.PI*2; rect(mx+Math.cos(a)*(m-0.4),my+Math.sin(a)*(m-0.4),1,1,i%2?C.t1:C.t2); }
+  if(m>3.5) for(let i=0;i<7;i++){ const a=-rot*1.4+i/7*Math.PI*2; rect(mx+Math.cos(a)*m*0.55,my+Math.sin(a)*m*0.55,1,1,C.t2); }
+  rect(mx-sa*0.5,my,1,1,C.in);
+  // 점액 광택
+  rect(hx-HR*0.45,hy-HR*0.55,1,1,light?'#ffffff':'#8a8a8a');
 }
 
 function drawFigure(cx,cy,o,now){
@@ -1023,11 +1025,11 @@ function drawFigure(cx,cy,o,now){
   }
   for(const [pts,r0] of back) drawTentacle(pts,r0,0.5,pal.t);
   const bx=Math.round(cx-24+sway), by=Math.round(cy-26+bob);
-  const hx=bx+bodyCX(13)+Math.cos(o.aim)*8, hy=by+12+Math.sin(o.aim)*6;
+  const nx=bx+bodyCX(14), ny=by+14, hx=nx+Math.cos(o.aim)*11, hy=ny-2+Math.sin(o.aim)*8;
   const headBehind=Math.sin(o.aim)<-0.35;
-  if(headBehind) drawBugHead(hx,hy,o.aim,o.open,o.light,now);
+  if(headBehind) drawWormHead(nx,ny,hx,hy,o.aim,o.open,o.light,now);
   ctx.drawImage(body[o.open?1:0],bx,by);
-  if(!headBehind) drawBugHead(hx,hy,o.aim,o.open,o.light,now);
+  if(!headBehind) drawWormHead(nx,ny,hx,hy,o.aim,o.open,o.light,now);
   for(const [pts,r0] of front) drawTentacle(pts,r0,0.5,pal.t);
   if(o.hurt){ ctx.globalAlpha=0.55; ctx.drawImage(BODY_RED[o.open?1:0],bx,by); ctx.globalAlpha=1; }
   return {bx,by};
@@ -1261,9 +1263,12 @@ function baseSpec(t){
   const d=DEF[t], r=v=>sec(v[0])+' ~ '+sec(v[1]);
   return specHTML({hpTxt:String(d.hp),atk:fmt(d.atk),mvTxt:d.mvTxt,atTxt:d.atTxt,mv:d.mv?r(d.mv):null,at:d.at?r(d.at):null,wind:d.at?fmt(d.wind)+'초':null,note:d.note,sp:d.sp});
 }
+let showInfo=false;
+try{ showInfo=localStorage.getItem('tkInfo')==='1'; }catch(e){}
+function setInfo(v){ showInfo=v; try{localStorage.setItem('tkInfo',v?'1':'0');}catch(e){} $('info').textContent=v?'적 정보 켜짐 (N)':'적 정보 꺼짐 (N)'; }
 function tooltip(){
   const tip=$('tip');
-  const e=(state==='play'||state==='pause')&&mouse.in?enemyAt(mouse.cx,mouse.cy):null;
+  const e=showInfo&&(state==='play'||state==='pause')&&mouse.in?enemyAt(mouse.cx,mouse.cy):null;
   if(!e){ tip.style.display='none'; return; }
   let h=`<h3>${DEF[e.t].name}</h3>`+entitySpec(e);
   const st=[];
@@ -1294,7 +1299,7 @@ function showMenu(){
   showOv(`<h1>촉수의 왕</h1>
     <p>거대 촉수 괴수를 탄 킹으로 적 진영을 쓸어버리세요.<br>
     이동: W A S D / 방향키 (두 키 동시 = 대각선)<br>
-    좌클릭: 내려찍기 · E: 포식 · R: 포효 · P: 일시정지 · M: 소리<br>
+    좌클릭: 내려찍기 · E: 포식 · R: 포효 · P: 일시정지 · M: 소리<br>N: 적에게 마우스를 올리면 정보 보기 (켜기/끄기)<br>
     빨갛게 빛나는 칸은 곧 공격이 날아옵니다.<br>
     적 킹을 쓰러뜨리면 다음 라운드로! 라운드마다 재앙이 쌓입니다.</p>
     ${SAVE.best?`<h2>최고 기록: 라운드 ${SAVE.best}</h2>`:''}
@@ -1363,6 +1368,7 @@ ov.addEventListener('click',ev=>{
     case 'logout': logout(); break;
   }
 });
+$('info').onclick=e=>{ setInfo(!showInfo); e.currentTarget.blur(); };
 $('snd').onclick=e=>{ initAudio(); setMute(!muted); e.currentTarget.blur(); };
 
 addEventListener('keydown',e=>{
@@ -1371,6 +1377,7 @@ addEventListener('keydown',e=>{
   if(e.repeat)return;
   initAudio();
   if(e.code==='KeyM') setMute(!muted);
+  else if(e.code==='KeyN'){ setInfo(!showInfo); flashMsg(showInfo?'적 정보 표시: 켜짐':'적 정보 표시: 꺼짐'); }
   else if(e.code==='KeyE') doDevour();
   else if(e.code==='KeyR') doRoar();
   else if(e.code==='KeyP'||e.code==='Escape') togglePause();
@@ -1391,6 +1398,7 @@ cv.addEventListener('contextmenu',e=>e.preventDefault());
 
 // ================= 루프 =================
 setMute(muted);
+setInfo(showInfo);
 newGame();
 showMenu();
 fbInit();
