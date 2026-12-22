@@ -167,7 +167,7 @@
 (()=>{
 'use strict';
 // ===== 새 버전 자동 확인: 캐시된 옛 버전이면 한 번 새로고침 =====
-const BUILD='20261222201503';
+const BUILD='20261222204023';
 (async()=>{
   try{
     if(location.protocol==='file:') return;
@@ -265,15 +265,15 @@ const DEF={
   G:{name:'오우거 생성기',s:2,hp:50,atk:0,mv:null,at:null,wind:0,mvTxt:'움직이지 않음',atTxt:null,
      sp:['오우거 소굴','30초(600틱)마다 주변에 오우거를 한 마리씩 소환함']},
   // ----- 보스 (5라운드마다 순서대로 등장) -----
-  XP:{name:'The Pawn',boss:1,s:2,hp:150,atk:5,mv:null,at:null,wind:0,mvTxt:'패턴으로만 움직임',atTxt:'5초마다 패턴 하나를 골라 사용',
+  XP:{name:'The Pawn',boss:1,s:1,hp:150,atk:5,mv:null,at:null,wind:0,mvTxt:'패턴으로만 움직임',atTxt:'5초마다 패턴 하나를 골라 사용',
      note:'보스 · 원래 진영 기물들의 체력 1/10, 공격력 1/15를 흡수함 · 적이 쓰러져도 빨라지지 않음',
-     sp:['패턴','① 대검 베기: 1.5초 뒤 앞쪽 7×3칸에 공격력만큼 피해, 그 뒤 1칸 돌진<br>② 폰 던지기: 1초 뒤 괴수에게 폰 10개를 0.1초 간격으로 던짐 (맞으면 공격력의 20% 피해 · 떨어진 자리에 폰이 생김)<br>③ 폰 소환: 0.5초 뒤 랜덤한 위치에 폰 6마리를 0.1초 간격으로 소환']},
+     sp:['패턴','① 대검 베기: 대검을 머리 위로 치켜들고 1.7초 뒤 앞쪽 5×9칸(가로 5 · 앞으로 9)에 공격력만큼 피해, 그 뒤 1칸 돌진<br>② 폰 던지기: 대검을 땅에 꽂고 폰을 들어 올린 뒤 1초 뒤 괴수에게 폰 10개를 0.1초 간격으로 던짐 (맞으면 공격력의 20% 피해 · 떨어진 자리에 폰이 생김)<br>③ 폰 소환: 대검을 땅에 꽂고 쿵쿵 뛰며 0.5초 뒤 랜덤한 위치에 폰 6마리를 0.1초 간격으로 소환']},
   XB:{name:'The Bishop',boss:1,s:1,hp:200,atk:7,mv:null,at:null,wind:0,mvTxt:'패턴으로만 움직임',atTxt:'5초마다 패턴 하나를 골라 사용',
      note:'보스 · 원래 진영 기물들의 체력 1/10, 공격력 1/15를 흡수함 · 적이 쓰러져도 빨라지지 않음',
-     sp:['패턴','① 저격: 0.7초 조준 뒤 등의 저격총으로 공격력만큼 피해, 그리고 주변 8×8 안의 랜덤한 곳으로 이동 (괴수 3칸 안으로는 안 감) × 5번<br>② 데저트이글 난사: 공중으로 20발을 쏘고, 1초 뒤 맵 랜덤한 칸에 떨어져 공격력의 30% 피해<br>③ 분신 순간이동: 2초 뒤 0.5초 간격으로 맵 랜덤한 곳에 순간이동하며 원래 자리에 비숍을 남김 × 5번 (괴수 7칸 안으로는 안 감)']},
+     sp:['패턴','① 저격: 몸을 낮추고 1초 조준한 뒤 등의 저격총으로 공격력만큼 피해, 그리고 주변 8×8 안의 랜덤한 곳으로 이동 (괴수 3칸 안으로는 안 감) × 5번<br>② 데저트이글 난사: 공중으로 20발을 쏘고, 1초 뒤 맵 랜덤한 칸에 떨어져 공격력의 30% 피해<br>③ 분신 순간이동: 몸이 흐려지며 분신이 어른거리고 2초 뒤 0.5초 간격으로 맵 랜덤한 곳에 순간이동하며 원래 자리에 비숍을 남김 × 5번 (괴수 7칸 안으로는 안 감)']},
   XK:{name:'The Knight with Pawn',boss:1,s:1,h:2,hp:150,atk:5,mv:null,at:null,wind:0,mvTxt:'패턴으로만 움직임',atTxt:'5초마다 패턴 하나를 골라 사용',
      note:'보스 · 원래 진영 기물들의 체력 1/10, 공격력 1/15를 흡수함 · 적이 쓰러져도 빨라지지 않음',
-     sp:['패턴','① 돌격: 1초 뒤 괴수 쪽을 바라보고, 0.5초마다 나이트가 3칸 돌진 → 0.3초 뒤 폰이 앞쪽 7×3칸을 베어 공격력만큼 피해 (7번)<br>② 증원: 0.5초 뒤 랜덤한 위치에 나이트 3마리와 폰 3마리 소환<br>③ 기물 던지기: 1.5초 뒤 나이트와 폰을 0.1초 간격으로 15번 던짐 (각각 공격력의 25% 피해)<br>2페이즈: 쓰러지면 폰이 말에서 내려 거대해지며 The Pawn이 됨 (말은 나이트로 남음)']},
+     sp:['패턴','① 돌격: 말이 발을 구르며 검을 앞으로 겨누고 1초 뒤 괴수 쪽으로, 0.5초마다 나이트가 3칸 돌진 → 0.3초 뒤 폰이 앞쪽 7×3칸을 베어 공격력만큼 피해 (7번)<br>② 증원: 검을 하늘로 치켜들고 0.5초 뒤 랜덤한 위치에 나이트 3마리와 폰 3마리 소환<br>③ 기물 던지기: 기물을 머리 위로 들고 1.5초 뒤 나이트와 폰을 0.1초 간격으로 15번 던짐 (각각 공격력의 25% 피해)<br>2페이즈: 쓰러지면 폰이 말에서 내려 거대해지며 The Pawn이 됨 (말은 나이트로 남음)']},
 };
 const CODEX_ORDER=['P','N','B','R','Q','K','H','C','T','S','W','O','L','E','M','G','D','F'];
 const GUNNERS=['B','Q','H','E','L'];
@@ -480,41 +480,41 @@ for(const k in MASK){ SPR[k]=makeSprite(MASK[k],PAL_W); }
   R(13,15,1,1,'#bdbdbd'); R(15,15,1,1,'#bdbdbd'); R(17,15,1,1,'#bdbdbd');
   for(let y=14;y<=29;y+=4) for(let x=4;x<=27;x++) if(x<10||x>21) if((x+y)%6) R(x,y,1,1,'#9a9a9a');
 })();
-// ----- 보스 스프라이트 -----
+// ----- 보스 스프라이트 (얼굴 없음) -----
 function segD(px,py,ax,ay,bx,by){ const dx=bx-ax, dy=by-ay, l2=dx*dx+dy*dy; let t=l2?((px-ax)*dx+(py-ay)*dy)/l2:0; t=Math.max(0,Math.min(1,t)); const qx=ax+dx*t-px, qy=ay+dy*t-py; return Math.sqrt(qx*qx+qy*qy); }
 const genWH=(w,h,fn)=>{ const m=[]; for(let y=0;y<h;y++){ let r=''; for(let x=0;x<w;x++) r+=fn(x+0.5,y+0.5,x,y)?'#':'.'; m.push(r); } return m; };
-// The Pawn: 거대한 폰 (2x2)
-MASK.XP=gen32((X,Y)=>(X-16)**2+(Y-8)**2<=36||(Y>=13.5&&Y<=16&&Math.abs(X-16)<=8)||(Y>=16&&Y<=26&&Math.abs(X-16)<=4.5+(Y-16)*0.55)||(Y>=25.5&&Y<=31&&Math.abs(X-16)<=(Y<28?11:12.5)));
+// The Pawn: 한 칸짜리 큰 폰 (22x26, 칸 위로 조금 솟음)
+MASK.XP=genWH(22,26,(X,Y)=>(X-11)**2+(Y-6)**2<=21||(Y>=10&&Y<=12&&Math.abs(X-11)<=6)||(Y>=12&&Y<=20.5&&Math.abs(X-11)<=3.2+(Y-12)*0.45)||(Y>=20&&Y<=25.5&&Math.abs(X-11)<=(Y<22.5?8:9.5)));
 SPR.XP=makeSprite(MASK.XP,PAL_W);
-(()=>{ const g=SPR.XP.getContext('2d'), R=(x,y,w,h,c)=>{g.fillStyle=c;g.fillRect(x,y,w,h)};
-  R(11,6,4,1,'#1a1a1a'); R(12,7,3,2,'#1a1a1a'); R(17,6,4,1,'#1a1a1a'); R(17,7,3,2,'#1a1a1a'); R(13,8,1,1,'#ff3b2f'); R(18,8,1,1,'#ff3b2f');
-  R(14,11,4,1,'#3a3a3a'); R(9,21,14,1,'#3a3a3a'); R(15,21,2,1,'#9a9a9a');
-  for(const [x,y] of [[20,3],[21,4],[21,5],[22,6],[11,18],[12,19],[13,19],[14,20]]) R(x,y,1,1,'#6a6a6a');
-})();
-// The Bishop: 망토 + 등의 저격총 + 가면
+(()=>{ const g=SPR.XP.getContext('2d'); g.fillStyle='#3a3a3a'; g.fillRect(6,16,10,1); g.fillStyle='#9a9a9a'; g.fillRect(10,16,2,1); })();
+// The Bishop: 망토 + 등의 저격총
 const XB_PARTS=(withRifle)=>{ const c=document.createElement('canvas'); c.width=c.height=24; const g=c.getContext('2d'), R=(x,y,w,h,col)=>{g.fillStyle=col;g.fillRect(x,y,w,h)};
   g.drawImage(makeSprite(genWH(24,24,(X,Y)=>(Y>=9&&Y<=22.5&&Math.abs(X-12)<=4.5+(Y-9)*0.42)||(X-12)**2+(Y-6.5)**2<=21),PAL_B),0,0);
-  if(withRifle){ for(let i=0;i<=19;i++){ R(2+i,21-i,1,1,'#202020'); R(3+i,21-i,1,1,i>12?'#3a3a3a':'#5a5a5a'); } R(13,8,4,2,'#151515'); R(14,8,1,1,'#7fc9ff'); R(1,20,3,3,'#3a2a20'); }
+  if(withRifle){ for(let i=0;i<=19;i++){ R(2+i,21-i,1,1,'#202020'); R(3+i,21-i,1,1,i>12?'#3a3a3a':'#5a5a5a'); } R(13,8,4,2,'#151515'); R(1,20,3,3,'#3a2a20'); }
   g.drawImage(makeSprite(MASK.B,PAL_W),4,4);
-  R(8,9,8,1,'#0d0d0d'); R(10,9,1,1,'#ff3b2f'); R(13,9,1,1,'#ff3b2f');
   R(9,13,6,1,'#141414'); R(11,14,2,1,'#5a5a5a');
   return c; };
 SPR.XB=XB_PARTS(true); const XB_NOSN=XB_PARTS(false);
-// The Knight with Pawn: 말 (옆모습) 위에 대검 든 폰
-SPR.XK=(()=>{ const horse=makeSprite(genWH(32,34,(X,Y)=>{
-    if((X-15)**2/81+(Y-20)**2/25<=1) return true;
-    if(segD(X,Y,21,19,25.5,9)<=3) return true;
-    if(segD(X,Y,25.5,7.5,30,12.5)<=2.2) return true;
-    if(X>=23.5&&X<=25.5&&Y>=3.5&&Y<=6.5) return true;
-    for(const lx of [8,11,19,22]) if(X>=lx-1&&X<=lx+1&&Y>=23&&Y<=32.5) return true;
-    return segD(X,Y,6.5,17,3.5,27)<=1.6; }),PAL_W);
-  const g=horse.getContext('2d'), R=(x,y,w,h,c)=>{g.fillStyle=c;g.fillRect(x,y,w,h)};
-  for(const lx of [8,11,19,22]) R(lx-1,31,3,2,'#262626');
-  for(let i=0;i<8;i++) R(Math.round(20.5+i*0.6),Math.round(14-i*1.1),2,1,'#4a4a4a');
-  R(27,8,1,1,'#111'); R(30,12,1,1,'#3a3a3a'); R(10,15,9,2,'#3a2a20'); R(11,17,1,3,'#3a2a20');
-  for(let i=0;i<4;i++) R(3+Math.round(i*0.3),18+i*2,1,1,'#7a7a7a');
-  g.drawImage(makeSprite(MASK.P,PAL_W),8,1);
-  return horse; })();
+// The Knight with Pawn: 앞에서 본 말 (세로로 서 있음) + 그 뒤에 탄 폰 · 1x2칸
+const PAL_H={o:'#151515',r:['#5e5e5e','#7e7e7e','#9e9e9e','#bdbdbd','#d6d6d6']};
+const horseView=back=>{ const c=makeSprite(genWH(20,36,(X,Y)=>{
+    if((X-10)**2/42+(Y-24)**2/30<=1) return true;                                     // 가슴/몸통
+    for(const lx of [6.5,13.5]) if(Math.abs(X-lx)<=1.3&&Y>=27&&Y<=35.5) return true;   // 앞다리
+    for(const lx of [4,16]) if(Math.abs(X-lx)<=1&&Y>=27&&Y<=34.5) return true;         // 뒷다리
+    if(back) return segD(X,Y,10,20,10.3,31)<=1.6;                                      // 뒤: 꼬리
+    if((X-10)**2/8+(Y-15.5)**2/30<=1) return true;                                     // 머리 (긴 얼굴)
+    return (X>=6.5&&X<=8.5&&Y>=9&&Y<=11.5)||(X>=11.5&&X<=13.5&&Y>=9&&Y<=11.5);          // 귀
+  }),PAL_H);
+  const g=c.getContext('2d'), R=(x,y,w,h,col)=>{g.fillStyle=col;g.fillRect(x,y,w,h)};
+  for(const lx of [5,12]) R(lx+1,34,2,2,'#262626'); R(3,33,2,2,'#262626'); R(15,33,2,2,'#262626');
+  if(back){ for(let y=21;y<=31;y++) R(10,y,1,1,y%2?'#3a3a3a':'#5a5a5a'); }
+  else { R(9,11,3,2,'#3a3a3a'); for(let y=13;y<=18;y++) R(10,y,1,1,'#f2f2f2'); R(8,19,5,2,'#8a8a8a'); R(8,20,1,1,'#2a2a2a'); R(12,20,1,1,'#2a2a2a'); }
+  return c; };
+const mkXK=up=>{ const c=document.createElement('canvas'); c.width=20; c.height=36; const g=c.getContext('2d');
+  g.drawImage(makeSprite(MASK.P,PAL_W),2,-1);       // 폰은 말 등 위 (머리 뒤)
+  g.drawImage(horseView(up),0,0);
+  return c; };
+SPR.XK=mkXK(false); const XK_UP=mkXK(true), XKF_UP=silhouette(XK_UP,'#000000');
 for(const k in SPR) SPRF[k]=silhouette(SPR[k],'#000000');
 // PVP 호스트 진영용 검은 기물 (밝기 반전)
 function darkSprite(src){
@@ -880,14 +880,14 @@ function setupBoss(){
   const e=mkE(t,(N-w)>>1,2);
   e.bonus={hp:Math.round(hp)/10, atk:atk/15};
   e.max=e.hp=Math.round((d.hp+e.bonus.hp)*10)/10; e.atk=d.atk+e.bonus.atk;
-  e.boss={ph:1,cd:60,pat:null,face:[0,1],hf:1,swT:-1e9};
+  e.boss={ph:1,cd:60,pat:null,face:[0,1],hf:1,vf:1,swT:-1e9};
   enemies.push(e);
   flashMsg('보스 등장: '+d.name+'!'); SFX.boss(); shake=Math.max(shake,6);
 }
 function bossFace(e){
   const c=center(e), dx=TG.x-c.x, dy=TG.y-c.y;
   const f=Math.abs(dx)>=Math.abs(dy)?[sgn(dx)||1,0]:[0,sgn(dy)||1];
-  e.boss.face=f; if(f[0]) e.boss.hf=f[0]; return f;
+  e.boss.face=f; if(f[0]) e.boss.hf=f[0]; if(f[1]) e.boss.vf=f[1]; return f;
 }
 // 앞쪽 (가로 wide × 세로 deep) 칸
 function frontRect(e,f,wide,deep){
@@ -930,10 +930,10 @@ function bossStart(e){
   const list=BOSS_PATS[e.t], id=list[Math.floor(R()*list.length)], S={id,t:0,end:1,wind:0};
   e.boss.pat=S;
   switch(id){
-    case 'sw': { const f=bossFace(e); S.cells=frontRect(e,f,7,3); S.end=S.wind=30; addTel(e,S.cells,30); break; }
+    case 'sw': { const f=bossFace(e); S.cells=frontRect(e,f,5,9); S.end=S.wind=34; addTel(e,S.cells,34); break; }
     case 'th': S.wind=20; S.end=20+18+14; break;
     case 'su': S.wind=10; S.end=20; break;
-    case 'sn': S.end=4*18+14; break;
+    case 'sn': S.end=4*24+20; break;
     case 'rain': S.end=40; break;
     case 'tp': S.wind=40; S.end=80; break;
     case 'ch': { const f=bossFace(e); S.f=f; S.wind=20; S.end=20+66; addTel(e,chargeLane(e,f),20,true); break; }
@@ -945,11 +945,11 @@ function bossStart(e){
 function bossStep(e){
   const B=e.boss, S=B.pat, t=S.t;
   switch(S.id){
-    case 'sw': if(t===30){ bossSwing(e,S.cells,e.atk); if(state!=='play') return; bossDash(e,B.face,1); } break;
+    case 'sw': if(t===34){ bossSwing(e,S.cells,e.atk); if(state!=='play') return; bossDash(e,B.face,1); } break;
     case 'th': if(t>=20&&t<=38&&(t-20)%2===0) bossThrow(e,'P',0.2,true); break;
     case 'su': if(t>=10&&t<=20&&(t-10)%2===0) bossSummon(e,'P'); break;
-    case 'sn': { const r=Math.floor((t-1)/18), k=(t-1)%18;
-      if(r<5){ if(k===0){ S.cells=snipeLine(e); addTel(e,S.cells,13); SFX.warn(); } else if(k===13){ bossSnipe(e,S.cells); if(state!=='play') return; bishopHop(e); } }
+    case 'sn': { const r=Math.floor((t-1)/24), k=(t-1)%24;
+      if(r<5){ if(k===0){ S.cells=snipeLine(e); addTel(e,S.cells,20); SFX.warn(); } else if(k===20){ bossSnipe(e,S.cells); if(state!=='play') return; bishopHop(e); } }
       break; }
     case 'rain': if(t<=20) bossRain(e,t); break;
     case 'tp': if(t>=40&&t<=80&&(t-40)%10===0) bishopTeleport(e); break;
@@ -1024,26 +1024,14 @@ function stepShots(){
     if(s.spawn){ const c=nearFree(s.x,s.y); if(c) spawnAt(s.k,c.x,c.y,false,s.team); }
   }
 }
-function bossPhase2(e){   // The Knight with Pawn → 폰이 말에서 내려 The Pawn이 됨
-  const hx=e.x, hy=e.y+1, d=DEF.XP;
-  let best=null, bd=1e9;
-  for(const strict of [true,false]){
-    for(let y=0;y<=N-2;y++)for(let x=0;x<=N-2;x++){
-      if(!canPlaceR(x,y,2,2,e)) continue;
-      if(x<=hx&&hx<=x+1&&y<=hy&&hy<=y+1) continue;
-      if(strict&&minGap(x,y,2)<1) continue;
-      const dd=hyp(x+0.5-hx,y+0.5-hy)+R()*0.01; if(dd<bd){ bd=dd; best={x,y}; }
-    }
-    if(best) break;
-  }
-  if(!best) best={x:clamp(e.x,0,N-2),y:clamp(e.y,0,N-2)};
-  const now=performance.now();
+function bossPhase2(e){   // The Knight with Pawn → 폰이 말에서 내려 The Pawn이 됨 (말은 나이트로 남음)
+  const d=DEF.XP, up=e.boss.vf<0, px=e.x, py=up?e.y+1:e.y, hx=e.x, hy=up?e.y:e.y+1, now=performance.now();
   tels=tels.filter(t=>t.o!==e.id);
-  Object.assign(e,{t:'XP',s:2,h:0,hp:Math.round((d.hp+e.bonus.hp)*10)/10,atk:d.atk+e.bonus.atk,panic:0,flashT:now});
+  Object.assign(e,{t:'XP',s:1,h:0,x:px,y:py,hp:Math.round((d.hp+e.bonus.hp)*10)/10,atk:d.atk+e.bonus.atk,panic:0,flashT:now});
   e.max=e.hp; e.boss.ph=2; e.boss.pat=null; e.boss.cd=40;
-  setPos(e,best.x,best.y,320,10);
+  e.anim={fx:px,fy:py-1,tx:px,ty:py,t0:now,dur:320,hop:10};
   if(free(hx,hy,e)) spawnAt('N',hx,hy,false,e.team);
-  burst((hx)*CS+8,hy*CS+8); burst((best.x+0.5)*CS+8,(best.y+0.5)*CS+8); smoke((best.x+1)*CS,(best.y+1)*CS,14);
+  burst(hx*CS+8,hy*CS+8); burst(px*CS+8,py*CS+8); smoke(px*CS+8,py*CS+14,14);
   SFX.transform(); shake=Math.max(shake,7);
   flashMsg('폰이 말에서 내려 거대해졌습니다! 2페이즈: The Pawn');
 }
@@ -1710,65 +1698,100 @@ function drawWeapon(e,ox,oy,now){
 }
 
 // ----- 보스 그리기 -----
-function drawFlip(img,x,y,flip){ if(!flip){ ctx.drawImage(img,x,y); return; } ctx.save(); ctx.translate(x+img.width,y); ctx.scale(-1,1); ctx.drawImage(img,0,0); ctx.restore(); }
-function drawSword(hx,hy,ang,len,wid){
+// 패턴마다 대기 동작이 달라서 무슨 공격이 올지 보고 구별할 수 있음
+function drawSword(hx,hy,ang,len,wid,glint){
   const dx=Math.cos(ang), dy=Math.sin(ang), px=-dy, py=dx;
-  line(hx-dx*3,hy-dy*3,hx,hy,'#4a3528');
-  line(hx-px*wid*1.7,hy-py*wid*1.7,hx+px*wid*1.7,hy+py*wid*1.7,'#262626');
-  for(let k=-1;k<=1;k++) line(hx+px*k*0.7+dx,hy+py*k*0.7+dy,hx+px*k*0.7+dx*len,hy+py*k*0.7+dy*len,k<0?'#ffffff':k>0?'#7a7a7a':'#d2d2d2');
-  rect(hx+dx*(len+1),hy+dy*(len+1),1,1,'#ffffff');
+  line(hx-dx*5,hy-dy*5,hx,hy,'#4a3528'); disc(hx-dx*6,hy-dy*6,1.4,'#2a2a2a');
+  for(let k=-wid;k<=wid;k++){ const L=len-Math.abs(k)*1.5, col=k===-wid?'#ffffff':k===wid?'#5e5e5e':k<0?'#ececec':'#b4b4b4';
+    line(hx+px*k+dx*2,hy+py*k+dy*2,hx+px*k+dx*L,hy+py*k+dy*L,col); }
+  if(wid>1) line(hx+dx*3,hy+dy*3,hx+dx*(len-4),hy+dy*(len-4),'#8a8a8a');
+  const gl=wid+3; line(hx-px*gl,hy-py*gl,hx+px*gl,hy+py*gl,'#1e1e1e'); line(hx-px*gl+dx,hy-py*gl+dy,hx+px*gl+dx,hy+py*gl+dy,'#4a4a4a');
+  if(glint){ const tx=hx+dx*len, ty=hy+dy*len; rect(tx-2,ty,5,1,'#ffffff'); rect(tx,ty-2,1,5,'#ffffff'); }
 }
 function drawPistol(hx,hy,ang,flash){
   const dx=Math.cos(ang), dy=Math.sin(ang);
   line(hx,hy,hx+dx*5,hy+dy*5,'#8a8a8a'); line(hx+1,hy,hx+1+dx*5,hy+dy*5,'#3a3a3a'); rect(hx-1,hy,2,2,'#2a2a2a');
   if(flash) disc(hx+dx*7,hy+dy*7,2,'#ffe9a8');
 }
-function swingAng(B,fa,now,rest,raised,S,windId){
-  const st=now-B.swT;
-  if(st<240){ const k=st/240; return lerp(fa-1.5,fa+1.5,k); }
-  if(S&&S.id===windId&&S.wind&&S.t<S.wind) return lerp(rest,raised,Math.min(1,(S.t+alpha)/S.wind));
-  return rest;
-}
+function groundRing(cx,cy,k,col){ const r=4+k*20, n=Math.floor(r*3); ctx.globalAlpha=Math.max(0,1-k); for(let i=0;i<n;i++){ const a=i/n*Math.PI*2; rect(cx+Math.cos(a)*r,cy+Math.sin(a)*r*0.5,1,1,col); } ctx.globalAlpha=1; }
 function drawBoss(e,v,now){
-  const B=e.boss, S=B.pat, w=e.s, h=e.h||e.s;
+  const B=e.boss, S=B.pat, id=S?S.id:null, w=e.s, h=e.h||e.s;
+  const winding=!!(S&&S.wind&&S.t<S.wind), wp=winding?Math.min(1,(S.t+alpha)/S.wind):0;
+  const fa=Math.atan2(B.face[1],B.face[0]), flash=now-e.flashT<90, swinging=now-B.swT<240, sk=(now-B.swT)/240;
   let jx=0, jy=0;
-  if(S&&S.wind&&S.t<S.wind){ const rem=(S.wind-S.t-alpha)/TPS; jx=rem<0.3?(Math.floor(now/40)%2?1:-1):Math.round(Math.sin(now/60)*0.6); }
+  if(!S){ // 평소 동작도 보스마다 다름
+    if(e.t==='XP') jy=Math.floor(now/520)%2;
+    else if(e.t==='XB') jx=Math.round(Math.sin(now/380));
+    else jy=-(Math.floor(now/200)%2);
+  }
   if(e.panic>0) jx+=Math.floor(now/110)%2;
   ellipse((v.x+w/2)*CS,(v.y+h)*CS-2,w*7+3,3,'rgba(0,0,0,0.42)');
-  const X=Math.round(v.x*CS+jx), Y=Math.round(v.y*CS-v.hop+jy), fa=Math.atan2(B.face[1],B.face[0]);
-  const flash=now-e.flashT<90;
+  const X0=v.x*CS, Y0=v.y*CS-v.hop;
   if(e.t==='XP'){
-    const ang=swingAng(B,fa,now,-Math.PI/2+0.35,-Math.PI/2-1.25,S,'sw');
-    const throwing=S&&S.id==='th'&&S.t>=20&&S.t<=40;
-    ctx.drawImage(SPR.XP,X,Y);
-    if(flash){ ctx.globalAlpha=0.75; ctx.drawImage(SPRF.XP,X,Y); ctx.globalAlpha=1; }
-    if(throwing){ const k=((S.t+alpha-20)%2)/2; drawSword(X+27,Y+20,-Math.PI/2+0.35,20,1.3); const ax=X+6, ay=Y+18-k*8; ctx.drawImage(SPR.P,Math.round(ax-8),Math.round(ay-12)); }
-    else drawSword(X+27,Y+19,ang,st22(B,now),1.3);
-    if(st22(B,now)>21){ const k=(now-B.swT)/240; ctx.globalAlpha=1-k; for(let i=-8;i<=8;i++){ const a=fa+i*0.18; rect(X+16+Math.cos(a)*26,Y+16+Math.sin(a)*22,1,1,'#ffffff'); } ctx.globalAlpha=1; }
+    if(id==='su'&&winding) jy=-Math.round(Math.abs(Math.sin(now/90))*4);              // 소환: 쿵쿵 뜀
+    if(id==='sw'&&winding){ jx-=Math.round(B.face[0]*wp*2); jy-=Math.round(B.face[1]*wp*2); }   // 베기: 몸을 뒤로 젖힘
+    const X=Math.round(X0+jx), Y=Math.round(Y0+jy), cx=X+8, gy=Math.round(Y0)+15;
+    if(id==='su'&&S.t<=20) for(let i=0;i<3;i++) groundRing(cx,gy,((now/520)+i/3)%1,'#ffffff');
+    const planted=(id==='th'&&S.t<=40)||(id==='su'&&S.t<=20);
+    let ang=-Math.PI/2+0.4, glint=false;
+    if(id==='sw'&&winding){ ang=lerp(-Math.PI/2+0.4,-Math.PI/2-1.4,wp); glint=wp>0.7&&Math.floor(now/80)%2; }
+    if(swinging) ang=lerp(fa-1.7,fa+1.7,sk);
+    const behind=!swinging&&ang<-Math.PI/2-0.3;
+    if(planted) drawSword(X+16,Y-13,Math.PI/2,28,2,false);           // 땅에 꽂아 둠
+    else if(behind) drawSword(X+12,Y+1,ang,30,2,glint);
+    ctx.drawImage(SPR.XP,X-3,Y-10);
+    if(flash){ ctx.globalAlpha=0.75; ctx.drawImage(SPRF.XP,X-3,Y-10); ctx.globalAlpha=1; }
+    if(!planted&&!behind) drawSword(X+14,Y+4,ang,30,2,glint);
+    if(id==='th'&&S.t<=40){   // 던지기: 폰을 머리 위로 들고 까딱
+      const b=S.t<20?Math.round(Math.abs(Math.sin(now/110))*4):Math.round(((S.t+alpha-20)%2)/2*8);
+      line(X+1,Y+4,X+1,Y-8-b,'#cfcfcf'); ctx.drawImage(SPR.P,X-7,Y-24-b);
+    }
+    if(swinging){ ctx.globalAlpha=1-sk; for(let i=-9;i<=9;i++){ const a=fa+i*0.19; rect(cx+Math.cos(a)*30,Y+8+Math.sin(a)*26,1,1,'#ffffff'); } ctx.globalAlpha=1; }
   } else if(e.t==='XB'){
-    const sn=S&&S.id==='sn', rain=S&&S.id==='rain'&&S.t<=21;
-    ctx.drawImage(sn?XB_NOSN:SPR.XB,X-4,Y-6);
+    const sn=id==='sn', aiming=sn&&S.cells&&((S.t-1)%24)<20, rain=id==='rain'&&S.t<=21, tp=id==='tp'&&winding;
+    if(aiming) jy+=1;                                                   // 저격: 몸을 낮추고 조준
+    const X=Math.round(X0+jx), Y=Math.round(Y0+jy);
+    if(tp){                                                             // 순간이동: 흐려지며 분신이 어른거림
+      const off=Math.round(2+wp*6);
+      ctx.globalAlpha=0.3+0.15*Math.sin(now/70); ctx.drawImage(SPRF.XB,X-4-off,Y-6); ctx.drawImage(SPRF.XB,X-4+off,Y-6); ctx.globalAlpha=1;
+      if(Math.random()<0.5) parts.push({x:X+8+(Math.random()-0.5)*16,y:Y+14,vx:0,vy:-0.35,g:-0.002,life:420,t0:now,c:Math.random()<0.5?'#1e1e1e':'#3a3a3a',s:2});
+      ctx.globalAlpha=Math.floor(now/(150-100*wp))%2?0.35:1;
+    }
+    ctx.drawImage(sn?XB_NOSN:SPR.XB,X-4,Y-6); ctx.globalAlpha=1;
     if(flash){ ctx.globalAlpha=0.75; ctx.drawImage(SPRF.XB,X-4,Y-6); ctx.globalAlpha=1; }
-    const up=-Math.PI/2, fl=rain&&Math.floor(now/50)%2;
-    drawPistol(X+2,Y+9,rain?up-0.25:Math.PI/2+0.5,fl); drawPistol(X+13,Y+9,rain?up+0.25:Math.PI/2-0.5,rain&&!fl);
+    if(!tp){ const up=-Math.PI/2, fl=rain&&Math.floor(now/50)%2;                // 난사: 두 권총을 하늘로
+      drawPistol(X+2,Y+9,rain?up-0.25:Math.PI/2+0.5,fl); drawPistol(X+13,Y+9,rain?up+0.25:Math.PI/2-0.5,rain&&!fl); }
     if(sn&&S.cells&&S.cells.length){ const end=S.cells[S.cells.length-1], a=Math.atan2(end.y-e.y,end.x-e.x), dx=Math.cos(a), dy=Math.sin(a), sx=X+8, sy=Y+4;
       line(sx-dx*3,sy-dy*3,sx+dx*13,sy+dy*13,'#202020'); line(sx-dx*3+0.6,sy-dy*3+0.8,sx+dx*12+0.6,sy+dy*12+0.8,'#5a5a5a'); rect(sx+dx*5-1,sy+dy*5-2,3,2,'#151515');
-      if(Math.floor(now/90)%2) rect(sx+dx*14,sy+dy*14,1,1,'#ff3b2f'); }
+      if(aiming&&Math.floor(now/90)%2) rect(sx+dx*14,sy+dy*14,1,1,'#ff3b2f'); }
   } else if(e.t==='XK'){
-    const flip=B.hf<0, ox=X-8, oy=Y-2;
-    if(S&&S.id==='ch'&&S.t>=20&&Math.random()<0.3) parts.push({x:X+8-B.face[0]*8,y:Y+30,vx:-B.face[0]*0.4,vy:-0.2,g:0,life:300,t0:now,c:'#b9ab96',s:1});
-    drawFlip(SPR.XK,ox,oy,flip);
-    if(flash){ ctx.globalAlpha=0.75; drawFlip(SPRF.XK,ox,oy,flip); ctx.globalAlpha=1; }
-    const throwing=S&&S.id==='th2'&&S.t>=30&&S.t<=60;
-    const hx=flip?ox+12:ox+19, hy=oy+10;
-    const ang=swingAng(B,fa,now,flip?-Math.PI/2-0.35:-Math.PI/2+0.35,-Math.PI/2+(flip?1.2:-1.2),S,'ch');
-    if(throwing){ const k=((S.t+alpha-30)%2)/2, nx=(S.t-30)>>1; drawSword(hx,hy,-Math.PI/2+(flip?-0.35:0.35),13,1); ctx.drawImage(nx%2?SPR.P:SPR.N,Math.round(ox+(flip?20:4)-8),Math.round(oy+6-k*8-10)); }
-    else drawSword(hx,hy,ang,13,1);
+    const up=B.vf<0, img=up?XK_UP:SPR.XK, imgF=up?XKF_UP:SPRF.XK;
+    const ch=id==='ch'&&winding, sum=id==='sum'&&winding, th=id==='th2'&&S.t<=60;
+    if(ch){ jy=-Math.round(Math.abs(Math.sin(now/70))*2); jx+=Math.round(Math.sin(now/45)); }   // 돌격: 말이 발을 구름
+    const X=Math.round(X0+jx), Y=Math.round(Y0+jy), ox=X-2, oy=Y-4;
+    if(ch&&Math.random()<0.5) dust(X+8+(Math.random()-0.5)*14,Y+30,2);
+    if(id==='ch'&&S.t>=20&&Math.random()<0.4) parts.push({x:X+8-B.face[0]*6,y:Y+(B.face[1]<0?30:4),vx:-B.face[0]*0.4,vy:-B.face[1]*0.4-0.1,g:0,life:300,t0:now,c:'#b9ab96',s:1});
+    if(sum) for(let i=0;i<2;i++) groundRing(X+8,Y+28,((now/480)+i/2)%1,'#ffffff');   // 증원: 땅에 원 + 검을 치켜듦
+    ctx.drawImage(img,ox,oy);
+    if(flash){ ctx.globalAlpha=0.75; ctx.drawImage(imgF,ox,oy); ctx.globalAlpha=1; }
+    const hx=X+12, hy=Y+4;
+    let ang=-Math.PI/2+0.45, glint=false;
+    if(ch) ang=fa;                                             // 창처럼 앞으로 겨눔
+    else if(id==='ch'&&!swinging) ang=fa-1.2;
+    if(sum){ ang=-Math.PI/2; glint=Math.floor(now/90)%2; }
+    if(th) ang=-Math.PI/2+0.45;
+    if(swinging) ang=lerp(fa-1.7,fa+1.7,sk);
+    drawSword(hx,hy,ang,22,1,glint);
+    if(th){                                                    // 던지기: 기물을 머리 위로 들고 까딱
+      const b=S.t<30?Math.round(Math.abs(Math.sin(now/110))*4):Math.round(((S.t+alpha-30)%2)/2*8), nx=S.t<30?0:(S.t-30)>>1;
+      ctx.drawImage(nx%2?SPR.P:SPR.N,X-2,oy-16-b);
+    }
+    if(swinging){ ctx.globalAlpha=1-sk; const cx=X+8, cy=Y+16; for(let i=-9;i<=9;i++){ const a=fa+i*0.19; rect(cx+Math.cos(a)*26,cy+Math.sin(a)*24,1,1,'#ffffff'); } ctx.globalAlpha=1; }
   }
-  if(e.panic>0){ for(let i=0;i<3;i++){ const a=now/180+i*2.09; rect(X+w*8+Math.cos(a)*5,Y-4+Math.sin(a)*1.5,1,1,'#111111'); } }
-  if(!showBossBar&&e.hp<e.max){ const bw=w*16-4; rect(X+2,Y-7,bw,2,'#000'); const f=Math.max(1,Math.round(bw*Math.max(0,e.hp)/e.max)); rect(X+2,Y-7,f,1,'#ff6b5e'); rect(X+2,Y-6,f,1,'#b3261e'); }
+  const X=Math.round(X0+jx), Y=Math.round(Y0+jy);
+  if(e.panic>0){ for(let i=0;i<3;i++){ const a=now/180+i*2.09; rect(X+w*8+Math.cos(a)*5,Y-12+Math.sin(a)*1.5,1,1,'#111111'); } }
+  if(!showBossBar&&e.hp<e.max){ const bw=w*16+8; rect(X-4,Y-15,bw,2,'#000'); const f=Math.max(1,Math.round(bw*Math.max(0,e.hp)/e.max)); rect(X-4,Y-15,f,1,'#ff6b5e'); rect(X-4,Y-14,f,1,'#b3261e'); }
 }
-const st22=(B,now)=>now-B.swT<240?24:20;
 
 function drawEnemy(e,v,now){
   if(e.boss){ drawBoss(e,v,now); return; }
