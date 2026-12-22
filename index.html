@@ -167,7 +167,7 @@
 (()=>{
 'use strict';
 // ===== 새 버전 자동 확인: 캐시된 옛 버전이면 한 번 새로고침 =====
-const BUILD='20261222214259';
+const BUILD='20261223080729';
 (async()=>{
   try{
     if(location.protocol==='file:') return;
@@ -754,7 +754,7 @@ const keys=new Set();
 const mouse={x:-99,y:-99,cx:-1,cy:-1,pageX:0,pageY:0,in:false};
 
 const inB=(x,y)=>x>=0&&y>=0&&x<N&&y<N;
-const onP=(p,x,y)=>!p.dead&&Math.abs(x-p.x)<=1&&Math.abs(y-p.y)<=1;
+const onP=(p,x,y)=>p.s?covers(p,x,y):(!p.dead&&Math.abs(x-p.x)<=1&&Math.abs(y-p.y)<=1);   // p: 괴수(3x3) 또는 기물
 const pAt=(x,y)=>PL.find(p=>onP(p,x,y));
 const inP=(x,y)=>!!pAt(x,y);
 const covers=(e,x,y)=>x>=e.x&&y>=e.y&&x<e.x+e.s&&y<e.y+(e.h||e.s);
@@ -764,9 +764,13 @@ const center=e=>({x:e.x+(e.s-1)/2, y:e.y+((e.h||e.s)-1)/2});
 let TG=null, FOE=[];
 const foesOf=team=>PL.filter(p=>!p.dead&&p.team!==team);
 function tgtOf(e){ let b=null,bd=1e9; const c=center(e); for(const p of foesOf(e.team)){ const d=hyp(c.x-p.x,c.y-p.y); if(d<bd){bd=d;b=p;} } return b; }
-function setCtx(e){ FOE=foesOf(e.team); TG=tgtOf(e); }
-const gapTo=(x,y,s,p=TG,h=s)=>p?Math.max(Math.max(0,x-(p.x+1),(p.x-1)-(x+s-1)),Math.max(0,y-(p.y+1),(p.y-1)-(y+h-1))):99;
-const hypC=(x,y,s,p=TG,h=s)=>p?hyp(x+(s-1)/2-p.x,y+(h-1)/2-p.y):99;
+function setCtx(e){
+  if(e.ally){ FOE=enemies.filter(o=>!o.ally); let b=null,bd=1e9; const c=center(e); for(const o of FOE){ const q=center(o), d=hyp(c.x-q.x,c.y-q.y); if(d<bd){bd=d;b=o;} } TG=b; return; }
+  FOE=foesOf(e.team); TG=tgtOf(e); }
+// 목표가 기물이면 그 기물의 칸, 괴수면 중심 기준 3x3
+const tRect=p=>p.s?[p.x,p.y,p.x+p.s-1,p.y+(p.h||p.s)-1]:[p.x-1,p.y-1,p.x+1,p.y+1];
+const gapTo=(x,y,s,p=TG,h=s)=>{ if(!p) return 99; const r=tRect(p); return Math.max(Math.max(0,x-r[2],r[0]-(x+s-1)),Math.max(0,y-r[3],r[1]-(y+h-1))); };
+const hypC=(x,y,s,p=TG,h=s)=>{ if(!p) return 99; const q=p.s?center(p):p; return hyp(x+(s-1)/2-q.x,y+(h-1)/2-q.y); };
 const minGap=(x,y,s)=>{ let g=99; for(const p of PL) if(!p.dead) g=Math.min(g,gapTo(x,y,s,p)); return g; };
 const free=(x,y,self)=>inB(x,y)&&!enemyAt(x,y,self)&&!inP(x,y);
 const foeAt=(x,y)=>FOE.find(p=>onP(p,x,y));
@@ -777,13 +781,13 @@ function canPlaceE(x,y,s,self){
 }
 function ray(x,y,dx,dy,max,self){
   const out=[];
-  for(let k=1;k<=max;k++){ const nx=x+dx*k, ny=y+dy*k; if(!inB(nx,ny)||enemyAt(nx,ny,self))break; out.push({x:nx,y:ny}); }
+  for(let k=1;k<=max;k++){ const nx=x+dx*k, ny=y+dy*k; if(!inB(nx,ny))break; const o=enemyAt(nx,ny,self); if(o){ if(self&&self.ally&&!o.ally) out.push({x:nx,y:ny}); break; } out.push({x:nx,y:ny}); }
   return out;
 }
 // 진영: 혼자·협동에서 적 기물은 team -1, PVP에서는 주인 번호(0=호스트 · 1=참가자)
 const DCof=team=>(MODE==='pvp'&&team>=0)?DCT[team]:DC;
 const sideBot=team=>MODE==='pvp'&&team===0;          // 아래쪽 진영인가
-const pawnDir=e=>sideBot(e.team)?-1:1;
+const pawnDir=e=>(e.ally||sideBot(e.team))?-1:1;
 
 // ---------- 주기 계산 ----------
 function perVal(e,kind,base){
@@ -795,7 +799,7 @@ function perVal(e,kind,base){
 function per(e,kind){ const r=kind==='mv'?e.mvR:e.atR; return perVal(e,kind,rint(r[0],r[1])); }
 const pawnDist=e=>Math.min(4,pw(2,DCof(e?e.team:-1).promo));
 const frzPer=e=>Math.max(100,200-5*deaths-10*DCof(e.team).fast);
-const panicSlow=team=>0.2*pw(0.5,DCof(team).morale);
+const panicSlow=team=>0.2*pw(0.5,(MODE!=='pvp'&&team!==0&&PL.some(p=>A(p,'chaos')))?0:DCof(team).morale);   // 아수라장: 사기 증진 무효
 
 // ---------- 적 생성 ----------
 function mkE(t,x,y,team=-1){
@@ -859,6 +863,115 @@ function lairSpawn(e,t){
   }
   const n=best?spawnAt(t,best.x,best.y,true,e.team):spawn(t,'near',true,e.team);
   if(n){ burst((n.x+(s-1)/2)*CS+8,(n.y+(s-1)/2)*CS+8); SFX.lair(); shake=Math.max(shake,2); e.flashT=performance.now(); }
+}
+
+// ================= 증강 =================
+// 보스를 잡으면 무작위로 하나 획득 · 모두 같은 확률 · 최대치에 닿은 증강(중첩 불가 포함)은 다시 나오지 않음
+const AUGS=[
+  {id:'body', name:'신체강화',   max:0, desc:'공격력이 20% 증가합니다.'},
+  {id:'skin', name:'단단한 피부', max:5, desc:'받는 모든 피해가 1 줄어듭니다.'},
+  {id:'hide', name:'두꺼운 외피', max:0, desc:'최대 체력이 30% 증가합니다.'},
+  {id:'glut', name:'대식가',     max:3, desc:'포식(E)의 재사용 대기시간이 30% 줄어듭니다. (3번이면 90% · 0.5초)'},
+  {id:'quick',name:'재빠른 촉수', max:3, desc:'기본 스킬의 재사용 대기시간이 30% 줄어듭니다.'},
+  {id:'chaos',name:'아수라장',   max:0, desc:"내가 거는 모든 패닉이 2배 오래 지속되고, 재앙 '사기 증진'의 효과가 사라집니다. (중첩마다 +1배)"},
+  {id:'boots',name:'장화',       max:0, desc:'이동 속도가 30% 증가합니다.'},
+  {id:'dash', name:'대쉬',       max:1, desc:'포효(R)가 대쉬로 바뀝니다. 이동 중인 방향으로 0.2초 동안 4칸 돌진해 지나간 적에게 공격력의 30%, 도착 지점의 적에게 50%를 더 주고 가장 가까운 빈칸으로 밀어냅니다. 돌진 중과 끝난 뒤 0.2초 동안 무적 · 재사용 15초'},
+  {id:'brain',name:'세뇌',       max:1, desc:'적을 처치하면 30% 확률로 그 기물이 내 진영에서 아군으로 부활해 그 라운드 동안 함께 싸웁니다.'},
+  {id:'soul', name:'영혼흡수',   max:0, desc:'적을 처치할 때마다 체력을 0.25 회복합니다.'},
+  {id:'bite', name:'깨물기',     max:1, desc:'기본 스킬이 깨물기로 바뀝니다. 2칸 안의 가장 가까운 적 3명을 차례로 깨물어 공격력의 110% 피해와 2초 패닉을 주고, 입힌 피해의 9%만큼 체력을 회복합니다. 재사용 1.5초'},
+  {id:'rebel',name:'반란',       max:1, desc:'퀸이나 공주를 잡으면 3초 동안 이동 속도 35% 증가, 5초 동안 공격력 25% 증가, 즉시 최대 체력의 10%를 회복합니다.'},
+];
+const AUGD=Object.fromEntries(AUGS.map(a=>[a.id,a]));
+const A=(p,id)=>(p&&p.aug&&p.aug[id])||0;
+const augStack=a=>a.max===1?'중첩 불가':a.max?'최대 '+a.max+'번 중첩':'중첩 가능';
+const hpMul=p=>1+0.3*A(p,'hide');
+const atkMul=p=>(1+0.2*A(p,'body'))*(p.rebA>tickN?1.25:1);
+const spdMul=p=>(1+0.3*A(p,'boots'))*(p.rebM>tickN?1.35:1);
+const panDur=(p,b)=>Math.round(b*(1+A(p,'chaos')));
+const slamCd=p=>Math.round((A(p,'bite')?30:40)*(1-0.3*A(p,'quick')));
+const devCd=p=>Math.round(100*(1-0.3*A(p,'glut')));
+const roarCd=p=>A(p,'dash')?300:600;
+const r3=v=>Math.round(v*1000)/1000;
+// 최종 능력치 = 기본(강화 포함) × 증강 배율 (배율은 항상 마지막에 계산)
+function recalc(p,heal=true){
+  const m=r3(p.bmax*hpMul(p)), d=m-p.max;
+  p.max=m; if(d>0&&heal) p.hp+=d; p.hp=Math.min(p.hp,p.max);
+  p.atk=r3(p.batk*atkMul(p));
+}
+function rollAug(p){ const l=AUGS.filter(a=>!a.max||A(p,a.id)<a.max); return l.length?l[Math.floor(R()*l.length)].id:null; }
+function giveAug(p,id){ if(!id) return; p.aug[id]=(p.aug[id]||0)+1; recalc(p); }
+let KBY=null;   // 지금 피해를 주고 있는 괴수 (처치 효과용)
+const BRAIN_NO=['K','C','D','G','F','T'];
+function healP(p,v){ if(p.dead||v<=0) return; const h=Math.min(v,p.max-p.hp); if(h<=0) return; p.hp+=h; pop(p.x*CS+8,(p.y-1)*CS-4,'+'+fmt(h),'#ffffff'); }
+function onPlayerKill(p,e){
+  const so=A(p,'soul'); if(so) healP(p,0.25*so);
+  if(A(p,'rebel')&&(e.t==='Q'||e.t==='H')){
+    p.rebM=tickN+60; p.rebA=tickN+100; recalc(p); healP(p,p.max*0.1); SFX.heal();
+    if(p===P) flashMsg('반란! 이동 속도 · 공격력 증가');
+  }
+  if(A(p,'brain')&&!e.ally&&!e.boss&&!BRAIN_NO.includes(e.t)&&R()<0.3) brainwash(e,p);
+}
+function brainwash(e,p){
+  const w=e.s, h=e.h||e.s, c=[];
+  for(let y=N-h;y>=Math.max(0,N-h-4);y--)for(let x=0;x<=N-w;x++) if(canPlaceR(x,y,w,h,null)) c.push({x,y});
+  if(!c.length) return;
+  const t=c[Math.floor(R()*c.length)], a=mkE(e.t,t.x,t.y,0);
+  a.ally=1; enemies.push(a);
+  a.anim={fx:t.x,fy:t.y-4,tx:t.x,ty:t.y,t0:performance.now(),dur:380,hop:0};
+  setTimeout(()=>{ burst((t.x+(w-1)/2)*CS+8,(t.y+(h-1)/2)*CS+8); SFX.magic(); },380);
+  if(p===P||MODE==='single') flashMsg('세뇌! '+DEF[e.t].name+'이(가) 아군이 되었습니다');
+}
+// 대쉬
+const dashOK=(p,x,y)=>x>=1&&y>=1&&x<=N-2&&y<=N-2&&!PL.some(q=>q!==p&&!q.dead&&Math.abs(q.x-x)<=2&&Math.abs(q.y-y)<=2);
+const onFoot=(e,p)=>gapTo(e.x,e.y,e.s,p,e.h||e.s)===0;
+function doDash(p){
+  if(!canAct(p)||p.cd.roar>0) return;
+  let [dx,dy]=p.inMove; dx=sgn(dx); dy=sgn(dy); if(!dx&&!dy){ dx=sgn(p.face[0]); dy=sgn(p.face[1]); } if(!dx&&!dy) dy=-1;
+  p.cd.roar=roarCd(p); p.mv=null; p.face=[dx,dy];
+  p.dash={d:[dx,dy],n:4,hit:[],sx:p.x,sy:p.y}; p.inv=tickN+5;
+  SFX.charge(); if(p===P) shake=Math.max(shake,2);
+}
+function dashStep(p){
+  const D=p.dash, nx=p.x+D.d[0], ny=p.y+D.d[1];
+  p.inv=tickN+5;
+  if(D.n>0&&dashOK(p,nx,ny)){
+    p.mv={fx:p.x,fy:p.y,tx:nx,ty:ny,t:0,d:1}; p.x=nx; p.y=ny; D.n--;
+    dust(p.x*CS+8,(p.y+1)*CS+10,3);
+    KBY=p;
+    for(const e of enemies.slice()){ if(!enemies.includes(e)||e.team===p.team||D.hit.includes(e.id)||!onFoot(e,p)) continue;
+      D.hit.push(e.id); hurtE(e,p.atk*0.3); if(state!=='play') return; }
+    if(D.n>0) return;
+  }
+  p.dash=null; p.inv=tickN+4;
+  fx.push({k:'trail',x0:D.sx*CS+8,y0:D.sy*CS+8,x1:p.x*CS+8,y1:p.y*CS+8,t0:performance.now(),dur:260});
+  KBY=p;
+  for(const e of enemies.slice()){ if(!enemies.includes(e)||!onFoot(e,p)) continue;
+    if(e.team!==p.team){ hurtE(e,p.atk*0.5); if(state!=='play') return; }
+    if(enemies.includes(e)) pushOut(e); }
+  SFX.club(); if(p===P) shake=Math.max(shake,3);
+}
+function pushOut(e){
+  const w=e.s, h=e.h||e.s; let best=null, bd=1e9;
+  for(let y=0;y<=N-h;y++)for(let x=0;x<=N-w;x++){ if(!canPlaceR(x,y,w,h,e)) continue; const d=hyp(x-e.x,y-e.y); if(d<bd-1e-9){ bd=d; best={x,y}; } }
+  if(best){ setPos(e,best.x,best.y,140,5); e.flashT=performance.now(); }
+}
+// 깨물기
+function doBite(p){
+  if(!canAct(p)||p.cd.slam>0) return;
+  const c=enemies.filter(e=>e.team!==p.team&&gapTo(e.x,e.y,e.s,p,e.h||e.s)<=2)
+    .map(e=>({e,g:gapTo(e.x,e.y,e.s,p,e.h||e.s),h:hypC(e.x,e.y,e.s,p,e.h||e.s)}))
+    .sort((a,b)=>a.g-b.g||a.h-b.h||a.e.id-b.e.id).slice(0,3);
+  if(!c.length){ if(p===P){ flashMsg('깨물 수 있는 적이 2칸 안에 없습니다'); SFX.fail(); } return; }
+  p.cd.slam=slamCd(p); p.biteQ=c.map((o,i)=>({id:o.e.id,t:tickN+i*3}));
+}
+function biteHit(p,id){
+  const e=enemies.find(o=>o.id===id); if(!e) return;
+  const now=performance.now(), v=visPos(e,now), before=e.hp;
+  p.dev={t0:now,tx:(v.x+(e.s-1)/2)*CS+8,ty:(v.y+((e.h||e.s)-1)/2)*CS+8,killed:false,type:null}; SFX.bite();
+  KBY=p; const r=hurtE(e,p.atk*1.1);
+  const dealt=Math.max(0,before-Math.max(0,e.hp));
+  if(!r.killed&&enemies.includes(e)) e.panic=Math.max(e.panic,panDur(p,40));
+  healP(p,dealt*0.09);
 }
 
 // ================= 보스 =================
@@ -933,7 +1046,7 @@ function bossStart(e){
     case 'sw': { const f=bossFace(e); S.cells=frontRect(e,f,7,5); S.end=S.wind=34; addTel(e,S.cells,34); break; }
     case 'th': S.wind=20; S.end=20+18+20; break;
     case 'su': S.wind=10; S.end=20; break;
-    case 'sn': S.end=4*24+20; break;
+    case 'sn': S.end=4*24+21; break;
     case 'rain': S.end=40; break;
     case 'tp': S.wind=40; S.end=80; break;
     case 'ch': { const f=bossFace(e); S.f=f; S.wind=20; S.end=20+66; addTel(e,chargeLane(e,f),20,true); break; }
@@ -1049,7 +1162,7 @@ function placePlayers(){
   const h=N>>1;
   const spots=MODE==='pvp'?[[h-1,N-3],[h,2]]:MODE==='coop'?[[h-4,N-3],[h+3,N-3]]:[[7,13]];
   PL.forEach((p,i)=>{ p.x=spots[i][0]; p.y=spots[i][1]; p.mv=null; p.cd={slam:0,dev:0,roar:0}; p.sleep=0; p.frz=0; p.panic=0;
-    p.slam=p.dev=p.roar=p.slamFx=null; p.slamHit=null; p.face=(MODE==='pvp'&&i===1)?[0,1]:[0,-1]; p.aim=Math.atan2(p.face[1],p.face[0]); p.inMove=[0,0]; });
+    p.slam=p.dev=p.roar=p.slamFx=null; p.slamHit=null; p.dash=null; p.biteQ=[]; p.inv=0; p.rebM=p.rebA=0; recalc(p); p.face=(MODE==='pvp'&&i===1)?[0,1]:[0,-1]; p.aim=Math.atan2(p.face[1],p.face[0]); p.inMove=[0,0]; });
 }
 function setupSide(D,team,m){
   const rep=(n,f)=>{ for(let i=0;i<n*m;i++) f(); }, sp=(t,mode)=>spawn(t,mode,false,team);
@@ -1079,7 +1192,7 @@ function setupRound(){
   if(isBossRound(round)) setupBoss();
 }
 function mkPlayer(i,name){
-  return {id:i,name:name||'',team:MODE==='pvp'?i:0,x:0,y:0,hp:10,max:10,atk:2,mv:null,cd:{slam:0,dev:0,roar:0},hurtT:-1e9,face:[0,-1],
+  return {id:i,name:name||'',team:MODE==='pvp'?i:0,x:0,y:0,hp:10,max:10,atk:2,bmax:10,batk:2,aug:{},inv:0,dash:null,biteQ:[],rebM:0,rebA:0,augNew:null,mv:null,cd:{slam:0,dev:0,roar:0},hurtT:-1e9,face:[0,-1],
     sleep:0,frz:0,panic:0,dead:false,enh:{hp:0,atk:0},enhLog:[],slam:null,slamHit:null,slamFx:null,dev:null,roar:null,aim:-Math.PI/2,inMove:[0,0],bonus:{hp:0,atk:0}};
 }
 function newGame(){   // 혼자 하기
@@ -1164,7 +1277,7 @@ function footRay(e,d,len){
   const seen=new Set(), out=[];
   for(let j=0;j<e.s;j++)for(let i=0;i<e.s;i++){
     for(let k=1;k<=len;k++){ const x=e.x+i+d[0]*k, y=e.y+j+d[1]*k;
-      if(!inB(x,y))break; if(covers(e,x,y))continue; if(enemyAt(x,y,e))break;
+      if(!inB(x,y))break; if(covers(e,x,y))continue; { const o=enemyAt(x,y,e); if(o){ if(e.ally&&!o.ally){ const key=x+','+y; if(!seen.has(key)){ seen.add(key); out.push({x,y}); } } break; } }
       const key=x+','+y; if(!seen.has(key)){ seen.add(key); out.push({x,y}); } }
   }
   return out;
@@ -1198,7 +1311,7 @@ function fire(e){
     case 'P':{
       e.lunge={t0:now,dx:ux,dy:uy}; SFX.stab();
       const c=w.cells[0]; fx.push({k:'stab',x0:ex+ux*4,y0:ey+uy*4,x1:c.x*CS+8,y1:c.y*CS+8,t0:now,dur:160});
-      if(fp){ const corner=Math.abs(first.x-fp.x)===1&&Math.abs(first.y-fp.y)===1; hurtP(fp,e.atk+(corner?1:0),first); }
+      if(fp){ const corner=!fp.s&&Math.abs(first.x-fp.x)===1&&Math.abs(first.y-fp.y)===1; hurtP(fp,e.atk+(corner?1:0),first); }
       break; }
     case 'B': case 'Q': case 'H': case 'K':{
       const end=first||last, tx=end.x*CS+8, ty=end.y*CS+8, L=e.t==='B'?9:e.t==='K'?7:13, mx=ex+ux*L, my=ey+uy*L;
@@ -1272,7 +1385,10 @@ function freezeShot(e){
 // ---------- 피해 ----------
 function pop(x,y,s,c){ pops.push({x,y,s,c,t0:performance.now()}); }
 function hurtP(p,dmg,cell){
+  if(p&&p.s){ if(state==='play'&&enemies.includes(p)){ KBY=null; hurtE(p,dmg); } return; }   // 세뇌된 아군의 공격
   if(state!=='play'||!p||p.dead)return;
+  if(p.inv>tickN){ const c=cell||{x:p.x,y:p.y}; pop(c.x*CS+8,c.y*CS,'회피','#cfcfcf'); return; }
+  if(A(p,'skin')) dmg=Math.max(0,r3(dmg-A(p,'skin')));
   if(MODE==='pvp'&&p.hp-dmg<1&&enemies.some(o=>o.t==='S'&&o.team===p.team)){   // PVP: 내 방패병이 남아 있으면 쓰러지지 않음
     dmg=Math.max(0,p.hp-1); SFX.clink();
   }
@@ -1309,16 +1425,17 @@ function kill(e,swallow){
   if(!swallow){ shatter(e); SFX.die(); }
   if(e.boss){ bossDown(e); return; }
   if(MODE==='pvp') return;
+  const by=KBY; if(by&&!e.ally) onPlayerKill(by,e);
   if(pendingM>0&&deaths>=10){   // 괴.물: 적 기물 10개가 쓰러지면 등장
     const n=pendingM; pendingM=0;
     for(let i=0;i<n;i++) spawn('M','near',true);
     SFX.transform(); shake=Math.max(shake,4); flashMsg('적 기물 10개가 쓰러지자 촉수 괴물이 나타났습니다!');
   }
-  if((e.t==='K'&&!enemies.some(o=>o.t==='K'))||enemies.length===0) roundClear();
+  if((e.t==='K'&&!enemies.some(o=>o.t==='K'&&!o.ally))||!enemies.some(o=>!o.ally)) roundClear();
 }
 
 // ---------- 파티클 ----------
-const sprOf=e=>(MODE==='pvp'&&e.team===0?SPR_B:SPR)[e.t];
+const sprOf=e=>(e.ally||(MODE==='pvp'&&e.team===0)?SPR_B:SPR)[e.t];
 function shatter(e){
   const spr=sprOf(e), g=spr.getContext('2d').getImageData(0,0,spr.width,spr.height).data, now=performance.now(), step=spr.width>16?3:2;
   for(let y=0;y<spr.height;y+=step)for(let x=0;x<spr.width;x+=step){ const i=(y*spr.width+x)*4; if(g[i+3]===0)continue;
@@ -1348,6 +1465,7 @@ function canPlace(p,x,y){
 }
 function playerTick(p){
   if(p.mv){ p.mv.t++; if(p.mv.t>=p.mv.d) p.mv=null; }
+  if(p.dash){ dashStep(p); return; }
   let stop=false;
   if(p.sleep>0){ p.sleep--; stop=true; }
   if(p.frz>0){ p.frz--; stop=true; }
@@ -1356,7 +1474,7 @@ function playerTick(p){
   const tries=[[dx,dy]]; if(dx&&dy) tries.push([dx,0],[0,dy]);
   for(const [ax,ay] of tries){
     if(canPlace(p,p.x+ax,p.y+ay)){
-      p.mv={fx:p.x,fy:p.y,tx:p.x+ax,ty:p.y+ay,t:0,d:p.panic>0?Math.round(10*(1+panicSlow(p.team))):10};
+      p.mv={fx:p.x,fy:p.y,tx:p.x+ax,ty:p.y+ay,t:0,d:Math.max(2,Math.round(10*(p.panic>0?1+panicSlow(p.team):1)/spdMul(p)))};
       if(p===P||MODE!=='single') SFX.move(); p.x+=ax; p.y+=ay; p.face=[ax,ay]; break;
     }
   }
@@ -1389,13 +1507,14 @@ function applyInput(p,i){
   if(i.s!=null) doSlam(p,i.s);
   if(i.d) doDevour(p);
   if(i.r) doRoar(p);
-  if(i.x&&TESTPEER){ if(i.x==='clear'){ for(const k of enemies.filter(e=>e.t==='K')) if(state==='play') kill(k,false); } if(i.x==='down') hurtP(p,999); }   // 테스트 전용
+  if(i.x&&TESTPEER){ if(i.x==='clear'){ for(const k of enemies.filter(e=>e.t==='K')) if(state==='play') kill(k,false); } if(i.x==='down') hurtP(p,999); if(i.x==='boss'){ const b=enemies.find(e=>e.boss); if(b){ KBY=p; hurtE(b,99999); KBY=null; } } }   // 테스트 전용
 }
 const TESTPEER=new URLSearchParams(location.search).has('peer');
 const canAct=p=>state==='play'&&!p.dead&&p.frz<=0;
 function doSlam(p,ang){
+  if(A(p,'bite')){ doBite(p); return; }
   if(!canAct(p)||p.cd.slam>0)return;
-  p.cd.slam=40; SFX.slamUp();
+  p.cd.slam=slamCd(p); SFX.slamUp();
   p.slamHit={tick:tickN+3,ang};
   p.slam={t0:performance.now(),ang};
 }
@@ -1404,7 +1523,8 @@ function applySlam(p,ang){
   if(p===P) shake=Math.max(shake,2.5);
   for(const c of cells){ if(Math.random()<0.5) dust(c.x*CS+8,c.y*CS+12,2); }
   const hits=enemies.filter(e=>e.team!==p.team&&cells.some(c=>covers(e,c.x,c.y)));
-  for(const e of hits){ const r=hurtE(e,p.atk); if(!r.killed) e.panic=Math.max(e.panic,40); if(state!=='play')return; }
+  KBY=p;
+  for(const e of hits){ if(!enemies.includes(e)) continue; const r=hurtE(e,p.atk); if(!r.killed&&enemies.includes(e)) e.panic=Math.max(e.panic,panDur(p,40)); if(state!=='play')return; }
   if(MODE==='pvp') for(const q of PL){ if(q.team!==p.team&&!q.dead&&cells.some(c=>onP(q,c.x,c.y))){ q.panic=Math.max(q.panic,40); hurtP(q,p.atk,{x:q.x,y:q.y}); if(state!=='play')return; } }
 }
 function pgap(p,q){ return gapTo(q.x-1,q.y-1,3,p); }
@@ -1416,7 +1536,7 @@ function doDevour(p){
   if(!cand.length){ if(p===P){ flashMsg('포식할 수 있는 패닉 상태의 적이 근처에 없습니다'); SFX.fail(); } return; }
   cand.sort((a,b)=>a.g-b.g||a.h-b.h);
   const now=performance.now(), C=cand[0];
-  p.cd.dev=100; SFX.bite();
+  p.cd.dev=devCd(p); SFX.bite(); KBY=p;
   if(C.q){
     const q=C.q, v=pRender(q);
     p.dev={t0:now,tx:v.x*CS+8,ty:v.y*CS+8,killed:false,type:null};
@@ -1433,9 +1553,10 @@ function doDevour(p){
   }
 }
 function doRoar(p){
+  if(A(p,'dash')){ doDash(p); return; }
   if(!canAct(p)||p.cd.roar>0)return;
-  p.cd.roar=600; p.roar={t0:performance.now()}; if(p===P) shake=Math.max(shake,5); SFX.roar();
-  for(const e of enemies) if(e.team!==p.team) e.panic=Math.max(e.panic,100);
+  p.cd.roar=roarCd(p); p.roar={t0:performance.now()}; if(p===P) shake=Math.max(shake,5); SFX.roar();
+  for(const e of enemies) if(e.team!==p.team) e.panic=Math.max(e.panic,panDur(p,100));
   if(MODE==='pvp') for(const q of PL) if(q.team!==p.team&&!q.dead) q.panic=Math.max(q.panic,100);
 }
 
@@ -1448,6 +1569,7 @@ function tick(){
   tickN++; rt++;
   stepInputs();
   for(const p of PL){
+    recalc(p);
     if(p.dead) continue;
     const rate=p.panic>0?1/(1+panicSlow(p.team)):1;
     for(const k in p.cd) if(p.cd[k]>0) p.cd[k]=Math.max(0,p.cd[k]-rate);
@@ -1485,11 +1607,13 @@ function tick(){
   for(const p of PL) if(!p.dead) playerTick(p);
   for(const p of PL){ if(p.slamHit&&tickN>=p.slamHit.tick){ const a=p.slamHit.ang; p.slamHit=null; if(!p.dead) applySlam(p,a); if(state!=='play') return; } }
   if(state!=='play') return;
+  for(const p of PL){ while(p.biteQ&&p.biteQ.length&&tickN>=p.biteQ[0].t){ const b=p.biteQ.shift(); if(!p.dead) biteHit(p,b.id); if(state!=='play') return; } }
+  KBY=null;
   stepShots(); if(state!=='play') return;
   if(tels.length) tels=tels.filter(t=>t.e>tickN);
   for(const e of enemies.slice()){
     if(!enemies.includes(e))continue;
-    setCtx(e);
+    KBY=null; setCtx(e);
     const rate=e.panic>0?1/(1+panicSlow(e.team)):1;
     if(e.panic>0)e.panic--; if(e.haste>0)e.haste--;
     if(e.sealed>0){ e.sealed--; if(e.sealed===0){ transform(e,'E'); SFX.transform(); shake=Math.max(shake,4); flashMsg('봉인이 풀리고 광폭의 여제가 깨어났습니다!'); } continue; }
@@ -1802,7 +1926,7 @@ function drawEnemy(e,v,now){
     let mv=null, prog=0; if(e.anim){ const l=Math.hypot(e.anim.tx-e.anim.fx,e.anim.ty-e.anim.fy)||1; mv=[(e.anim.tx-e.anim.fx)/l,(e.anim.ty-e.anim.fy)/l]; prog=clamp((now-e.anim.t0)/e.anim.dur,0,1); }
     const tp_=tgtOf(e)||P, aim=e.wind?e.wind.ang:Math.atan2(tp_.y-(e.y+1),tp_.x-(e.x+1));
     const jit=e.wind&&(e.wind.total-e.wind.t-alpha)/TPS<0.3?(Math.floor(now/40)%2?1:-1):0;
-    const dk=MODE==='pvp'&&e.team===0;
+    const dk=e.ally||(MODE==='pvp'&&e.team===0);
     const FG=drawFigure(cx+jit,cy,{light:!dk,mir:!dk,body:dk?BODY_DN:BODY_E,aim,mv,prog,open:!!e.wind,hurt:false,seed:e.id*1.7},now);
     if(now-e.flashT<90){ ctx.globalAlpha=0.6; ctx.save(); if(FG.mir){ ctx.translate(FG.M2,0); ctx.scale(-1,1); } ctx.drawImage(SPRF.M,Math.round(cx+jit-24),Math.round(cy-26)); ctx.restore(); ctx.globalAlpha=1; }
   } else {
@@ -1867,7 +1991,7 @@ function render(){
     }
     ctx.globalAlpha=1;
   };
-  for(const e of enemies) if(e.wind) warn(e.wind.cells,(e.wind.total-e.wind.t-alpha)/TPS,false);
+  for(const e of enemies) if(e.wind&&!e.ally) warn(e.wind.cells,(e.wind.total-e.wind.t-alpha)/TPS,false);
   for(const t of tels) if(t.soft) warn(t.c,9,true);
   for(const t of tels) if(!t.soft) warn(t.c,(t.e-tickN-alpha)/TPS,false);
   for(const sh of shots) warn([{x:sh.x,y:sh.y}],(sh.e-tickN-alpha)/TPS,false);
@@ -1956,8 +2080,11 @@ function hud(){
   $('hpf').style.width=(P.hp/P.max*100)+'%';
   $('hpt').textContent=fmt(P.hp)+' / '+fmt(P.max);
   $('atk').textContent=fmt2(P.atk); $('round').textContent=round;
-  $('left').textContent=enemies.length; $('kills').textContent=kills;
-  const cds=[[P.cd.slam,40],[P.cd.dev,100],[P.cd.roar,600]];
+  $('left').textContent=enemies.filter(e=>!e.ally).length; $('kills').textContent=kills;
+  const nm0=A(P,'bite')?'깨물기':'내려찍기', nm2=A(P,'dash')?'대쉬':'포효';
+  if($('sk0').querySelector('span').textContent!==nm0) $('sk0').querySelector('span').textContent=nm0;
+  if($('sk2').querySelector('span').textContent!==nm2) $('sk2').querySelector('span').textContent=nm2;
+  const cds=[[P.cd.slam,slamCd(P)],[P.cd.dev,devCd(P)],[P.cd.roar,roarCd(P)]];
   cds.forEach(([v,m],i)=>{ const el=$('sk'+i); el.querySelector('.cd').style.height=(v/m*100)+'%'; el.querySelector('em').textContent=v>0?(v/TPS).toFixed(1):''; });
   if(msgT&&performance.now()-msgT>2200){ $('msg').textContent=''; msgT=0; }
   const mp=$('mp');
@@ -2017,7 +2144,7 @@ function tooltip(){
   const ok=showInfo&&state==='play';
   const e=!ok?null:MOBILE?((tapE&&enemies.includes(tapE)&&performance.now()<tapTipUntil)?tapE:null):(mouse.in?enemyAt(mouse.cx,mouse.cy):null);
   if(!e){ tip.style.display='none'; return; }
-  let h=`<h3>${DEF[e.t].name}${MODE==='pvp'?(e.team===P.team?' (내 진영)':' (상대 진영)'):''}</h3>`+entitySpec(e);
+  let h=`<h3>${DEF[e.t].name}${e.ally?' (아군 · 세뇌)':''}${MODE==='pvp'?(e.team===P.team?' (내 진영)':' (상대 진영)'):''}</h3>`+entitySpec(e);
   const st=[];
   if(e.panic>0) st.push('패닉 '+fmt(e.panic/TPS)+'초');
   if(e.haste>0) st.push('가속 '+fmt(e.haste/TPS)+'초');
@@ -2083,7 +2210,7 @@ const TESTBOSS=clamp(parseInt(new URLSearchParams(location.search).get('boss'))|
 function start(){
   initAudio(); netClose(); state='enhance'; newGame(); startT=performance.now();
   if(TESTBOSS){   // 보스 테스트: 바로 보스 라운드로
-    round=5*TESTBOSS; for(const p of PL){ p.max=p.hp=50; p.atk=5; }
+    round=5*TESTBOSS; for(const p of PL){ p.bmax=50; p.batk=5; recalc(p); p.hp=p.max; }
     setupRound(); renderDis(); state='play'; hideOv(); setTimeout(()=>flashMsg('보스 테스트 모드 · 괴수 체력 50 · 공격력 5'),2300); return;
   }
   showEnhance(1);
@@ -2113,14 +2240,14 @@ function showEnhance(nr=round){
     <div class="chips" id="eChips"></div>
     <p id="eSum"></p>
     <div class="row"><button class="btn" data-act="roll" id="rollBtn">주사위 굴리기${MOBILE?'':' (Space)'}</button><button class="btn dark" data-act="go" id="goBtn">${goTxt}${MOBILE?'':' (Enter)'}</button></div>
-    <div class="legend">1 · <span style="color:#ff6b5c">강화 실패</span> — 이번 라운드에 올린 강화가 전부 사라지고 더 굴릴 수 없음<br>2 · 체력 +0.5 &nbsp; 3 · 공격력 +0.25 &nbsp; 4 · 체력 +1<br>5 · 공격력 +0.5 &nbsp; 6 · 체력 +1.5 &amp; 공격력 +0.75<br><span style="color:#cfc8bd">주사위는 몇 번이든 굴릴 수 있어요. 언제 멈출지가 관건!</span></div>`);
+    <div class="legend">1 · <span style="color:#ff6b5c">강화 실패</span> — 이번 라운드에 올린 강화가 전부 사라지고 더 굴릴 수 없음<br><span style="color:#ffe08a">단, 첫 주사위가 1이면 체력 +5 · 공격력 +3 (계속 굴릴 수 있음)</span><br>2 · 체력 +0.5 &nbsp; 3 · 공격력 +0.25 &nbsp; 4 · 체력 +1<br>5 · 공격력 +0.5 &nbsp; 6 · 체력 +1.5 &amp; 공격력 +0.75<br><span style="color:#cfc8bd">주사위는 몇 번이든 굴릴 수 있어요. 언제 멈출지가 관건!</span></div>`);
   setDie(6); renderEnhance();
 }
 function renderEnhance(){
   if(!ench||!$('eSum'))return;
-  $('eChips').innerHTML=ench.rolls.map(n=>`<span class="${n===1?'x':''}">${n}</span>`).join('');
+  $('eChips').innerHTML=ench.rolls.map((n,i)=>n===1&&i===0?'<span style="color:#ffe08a">1</span>':`<span class="${n===1?'x':''}">${n}</span>`).join('');
   $('eSum').innerHTML=`이번 라운드 강화: <b style="color:${ench.dead?'#ff6b5c':'#ffe08a'}">${ench.dead?'실패 (전부 사라짐)':enhSumTxt(ench.hp,ench.atk)}</b><br>`+
-    `괴수: 체력 ${fmt(P.hp)} / ${fmt(P.max)} · 공격력 ${fmt2(P.atk)}`+(ench.hp||ench.atk?` → 체력 ${fmt(P.hp+ench.hp)} / ${fmt(P.max+ench.hp)} · 공격력 ${fmt2(P.atk+ench.atk)}`:'');
+    `괴수: 체력 ${fmt(P.hp)} / ${fmt(P.max)} · 공격력 ${fmt2(P.atk)}`+(ench.hp||ench.atk?` → 체력 ${fmt(P.hp+ench.hp*hpMul(P))} / ${fmt(r3((P.bmax+ench.hp)*hpMul(P)))} · 공격력 ${fmt2(r3((P.batk+ench.atk)*atkMul(P)))}`:'');
   $('rollBtn').disabled=ench.dead||ench.rolling; $('goBtn').disabled=ench.rolling;
   if(ench.dead) $('rollBtn').textContent='더 이상 굴릴 수 없음';
 }
@@ -2135,7 +2262,11 @@ function rollDie(){
     d.classList.remove('spin'); void d.offsetWidth; d.classList.add('pop'); setDie(res); ench.last=res;
     ench.rolls.push(res); ench.rolling=false;
     const er=$('eRes');
-    if(res===1){
+    if(res===1&&ench.rolls.length===1){
+      ench.hp+=5; ench.atk+=3;
+      er.className='eres good'; er.textContent='첫 주사위가 1! 체력 +5 · 공격력 +3 !!';
+      SFX.promote(); shakeOv();
+    } else if(res===1){
       const lost=ench.hp||ench.atk; ench.hp=0; ench.atk=0; ench.dead=true;
       er.className='eres bad'; er.textContent=lost?'강화 실패! 이번 라운드 강화가 모두 사라졌다':'강화 실패! 더 이상 굴릴 수 없다';
       SFX.enhFail(); shakeOv();
@@ -2150,7 +2281,7 @@ function rollDie(){
 }
 function shakeOv(){ const i=ov.querySelector('.inner'); if(!i)return; i.animate([{transform:'translateX(-6px)'},{transform:'translateX(6px)'},{transform:'translateX(-3px)'},{transform:'none'}],{duration:260}); }
 function applyEnh(p,res,nr){
-  p.max+=res.hp; p.hp+=res.hp; p.atk+=res.atk;
+  p.bmax+=res.hp; p.batk+=res.atk; recalc(p);
   p.enh.hp+=res.hp; p.enh.atk+=res.atk;
   p.enhLog.push({round:nr,hp:res.hp,atk:res.atk,rolls:res.rolls,failed:res.failed});
 }
@@ -2203,29 +2334,56 @@ function showDetails(){
     <section><h3>괴수 능력치${MODE!=='single'?' · '+esc(P.name):''}</h3>
       체력 <b>${fmt(P.hp)} / ${fmt(P.max)}</b> · 공격력 <b>${fmt2(P.atk)}</b><br>
       ${MODE==='pvp'?'<span class="dim">PVP: 라운드마다 체력 +5 · 공격력 +1, 라운드 시작 시 체력이 가득 참</span>':`<span class="dim">기본 체력 10 · 공격력 2 / 강화로 얻은 것: 체력 +${fmt(P.enh.hp)} · 공격력 +${fmt2(P.enh.atk)}</span>`}<br>
-      이동: 8방향, 1칸 이동에 0.5초<br>크기: 3 × 3 칸
+      ${hpMul(P)>1||atkMul(P)>1?`<span class="dim">증강 배율 (마지막에 곱함): 체력 ×${fmt2(hpMul(P))} · 공격력 ×${fmt2(atkMul(P))}</span><br>`:''}
+      ${A(P,'skin')?`받는 피해 -${A(P,'skin')}<br>`:''}이동: 8방향, 1칸 이동에 ${fmt2(Math.max(2,Math.round(10/spdMul(P)))/TPS)}초<br>크기: 3 × 3 칸
       ${o?`<div class="it">${esc(o.name)} 님: ${o.dead?'<span style="color:#ff6b5c">쓰러짐</span>':`체력 <b>${fmt(o.hp)} / ${fmt(o.max)}</b> · 공격력 <b>${fmt2(o.atk)}</b>`}</div>`:''}
     </section>
     <section><h3>스킬</h3>
-      <div class="it"><b>내려찍기</b> ${MOBILE?'(오른쪽 조이스틱)':'(좌클릭)'} · 재사용 2초<br>조준한 방향의 부채꼴 범위 적에게 <b>${fmt2(P.atk)}</b> 피해, 살아남은 적은 2초간 패닉</div>
-      <div class="it"><b>포식</b> ${MOBILE?'':'(E) '}· 재사용 5초<br>3칸 이내 패닉 상태인 가장 가까운 적에게 <b>${fmt2(P.atk*1.5)}</b> 피해 (공격력의 150%)<br>처치하면 남는 피해량의 절반만큼 체력 회복</div>
-      <div class="it"><b>포효</b> ${MOBILE?'':'(R) '}· 재사용 30초<br>모든 적을 5초간 패닉 상태로 만듦</div>
+      ${A(P,'bite')?`<div class="it"><b>깨물기</b> ${MOBILE?'(오른쪽 조이스틱)':'(좌클릭)'} · 재사용 ${fmt2(slamCd(P)/TPS)}초<br>2칸 안의 가장 가까운 적 3명을 차례로 깨물어 <b>${fmt2(P.atk*1.1)}</b> 피해 (공격력의 110%) · ${fmt(panDur(P,40)/TPS)}초 패닉 · 입힌 피해의 9% 회복</div>`
+        :`<div class="it"><b>내려찍기</b> ${MOBILE?'(오른쪽 조이스틱)':'(좌클릭)'} · 재사용 ${fmt2(slamCd(P)/TPS)}초<br>조준한 방향의 부채꼴 범위 적에게 <b>${fmt2(P.atk)}</b> 피해, 살아남은 적은 ${fmt(panDur(P,40)/TPS)}초간 패닉</div>`}
+      <div class="it"><b>포식</b> ${MOBILE?'':'(E) '}· 재사용 ${fmt2(devCd(P)/TPS)}초<br>3칸 이내 패닉 상태인 가장 가까운 적에게 <b>${fmt2(P.atk*1.5)}</b> 피해 (공격력의 150%)<br>처치하면 남는 피해량의 절반만큼 체력 회복</div>
+      ${A(P,'dash')?`<div class="it"><b>대쉬</b> ${MOBILE?'':'(R) '}· 재사용 15초<br>이동 중인 방향으로 4칸 돌진 · 지나간 적에게 <b>${fmt2(P.atk*0.3)}</b>, 도착 지점의 적에게 <b>${fmt2(P.atk*0.5)}</b> 추가 피해 후 밀어냄 · 돌진 중과 끝난 뒤 0.2초 무적</div>`
+        :`<div class="it"><b>포효</b> ${MOBILE?'':'(R) '}· 재사용 30초<br>모든 적을 ${fmt(panDur(P,100)/TPS)}초간 패닉 상태로 만듦</div>`}
       <div class="it"><b>패닉</b> · 패닉 상태의 적은 이동·공격 속도가 약 ${pct}% 느려짐${MODE==='pvp'?' (PVP에서는 상대 괴수도 패닉에 걸림)':''}</div>
     </section>
     ${MODE==='pvp'?'':`<section><h3>강화 기록</h3>${logs||'<span class="dim">아직 강화 기록이 없습니다.</span>'}</section>`}
-    <section><h3>증강</h3><span class="dim">획득한 증강이 없습니다.</span></section>
+    ${MODE==='pvp'?'':`<section><h3>증강</h3>${augList(P)}${o?`<div class="it dim">${esc(o.name)} 님: ${AUGS.filter(a=>A(o,a.id)).map(a=>a.name+(A(o,a.id)>1?' ×'+A(o,a.id):'')).join(', ')||'없음'}</div>`:''}</section>`}
     ${MODE==='pvp'?`<section><h3>내 진영 재앙 (${cnt(DCT[ME])})</h3>${disList(DCT[ME])}</section><section><h3>상대 진영 재앙 (${cnt(DCT[1-ME])})</h3>${disList(DCT[1-ME])}</section>`
       :`<section><h3>재앙 (${cnt(DC)})</h3>${disList(DC)}</section>`}
   </div>
   <div class="row"><button class="btn dark" data-act="pauseBack">돌아가기</button><button class="btn" data-act="resume">계속</button></div>`,'pause');
 }
+function augList(p){ const l=AUGS.filter(a=>A(p,a.id)); return l.length?l.map(a=>`<div class="it"><b>${a.name}${A(p,a.id)>1?' ×'+A(p,a.id):''}</b> <span class="dim">(${augStack(a)})</span><br>${esc(a.desc)}</div>`).join(''):'<span class="dim">아직 없습니다. 5라운드마다 나오는 보스를 잡으면 무작위로 하나 얻어요.</span>'; }
 function showPause(){ showOv(`<h1>일시정지</h1><p>${MODE!=='single'?'멀티에서는 게임이 멈추지 않아요!':MOBILE?'버튼을 눌러 계속하기':'P 키나 버튼을 눌러 계속하기'}</p><div class="row"><button class="btn" data-act="resume">계속</button><button class="btn dark" data-act="details">상세 정보</button>${MODE!=='single'?'<button class="btn dark" data-act="leave">나가기</button>':''}</div>`,'pause'); }
 
 // ---------- 라운드 흐름 ----------
 function roundClear(){
   if(state!=='play')return;
   state='clear'; SFX.win();
-  setTimeout(()=>{ if(state==='clear') showEnhance(round+1); },900);
+  const boss=isBossRound(round);
+  if(boss) for(const p of PL){ const id=rollAug(p); p.augNew=id; giveAug(p,id); }   // 두 화면에서 같은 결과
+  setTimeout(()=>{ if(state==='clear'){ if(boss) showAug(round+1); else showEnhance(round+1); } },900);
+}
+let augNr=0;
+function showAug(nr){
+  state='aug'; augNr=nr;
+  const o=MODE==='coop'?PL[1-ME]:null, a=AUGD[P.augNew];
+  showOv(`<h1>증강 획득!</h1><h2>${esc(DEF[bossOf(nr-1)].name)} 처치 보상 · 증강을 무작위로 하나 얻어요</h2>
+    <div class="roll"><div class="tier" id="aTier">&nbsp;</div><div class="nm" id="aName">?</div><div class="ds" id="aDesc">&nbsp;</div></div>
+    ${o&&o.augNew?`<p id="aMate" style="visibility:hidden">${esc(o.name)} 님의 증강: <b>${esc(AUGD[o.augNew].name)}</b></p>`:''}
+    <button class="btn" data-act="augGo" id="augBtn" disabled>강화하러 가기${MOBILE?'':' (Enter)'}</button>`);
+  let n=0; const total=16;
+  const spin=()=>{
+    if(state!=='aug'||!$('aName')) return;
+    if(n<total){ $('aName').textContent=lpick(AUGS).name; $('aTier').textContent='증강'; SFX.tickR(); n++; setTimeout(spin,60+n*10); return; }
+    if(a){ const c=A(P,a.id); $('aTier').textContent='증강 · '+augStack(a); $('aName').textContent=a.name+(c>1?' ×'+c:''); $('aDesc').textContent=a.desc; }
+    else { $('aName').textContent='더 얻을 증강이 없습니다'; }
+    if($('aMate')) $('aMate').style.visibility='visible';
+    SFX.reveal(-1); $('augBtn').disabled=false;
+  };
+  spin();
+}
+function augGo(){ const b=$('augBtn'); if(state!=='aug'||!b||b.disabled) return; showEnhance(augNr);
 }
 function spinReveal(ids,picks,done){
   let n=0; const total=18;
@@ -2257,7 +2415,7 @@ function markReady(){
 function checkReady(){ if(state==='clear'&&NET.myRdy[round]&&NET.remoteRdy[round]) nextRound(); }
 function nextRound(){
   round++;
-  if(MODE==='pvp'){ for(const p of PL){ p.max+=5; p.atk+=1; p.hp=p.max; p.dead=false; } }
+  if(MODE==='pvp'){ for(const p of PL){ p.bmax+=5; p.batk+=1; recalc(p); p.hp=p.max; p.dead=false; } }
   else if(MODE==='coop'){ for(const p of PL) if(p.dead){ p.dead=false; p.hp=Math.max(1,p.max*0.5); } }
   state='play'; setupRound(); hideOv();
 }
@@ -2283,8 +2441,8 @@ function pvpRoundEnd(w){
   flashMsg(w===ME?'라운드 승리!':'라운드 패배...');
   setTimeout(()=>{ if(state==='clear') showPvpResult(w); },1300);
 }
-function pvpBonus(p,d){ if(d.id==='hardking') p.max+=3; if(d.id==='iamking'){ p.max+=DCT[p.id].iamking>1?8:10; p.atk+=1; } }
-function pvpUnbonus(p,d){ if(d.id==='hardking') p.max-=3; if(d.id==='iamking'){ p.max-=DCT[p.id].iamking>1?8:10; p.atk-=1; } DCT[p.id][d.id]--; }
+function pvpBonus(p,d){ if(d.id==='hardking') p.bmax+=3; if(d.id==='iamking'){ p.bmax+=DCT[p.id].iamking>1?8:10; p.batk+=1; } recalc(p,false); }
+function pvpUnbonus(p,d){ if(d.id==='hardking') p.bmax-=3; if(d.id==='iamking'){ p.bmax-=DCT[p.id].iamking>1?8:10; p.batk-=1; } recalc(p,false); DCT[p.id][d.id]--; }
 const RR_MAX=2;
 function rrLabel(){ const b=$('rrBtn'); if(!b||!NET.pr) return; const left=RR_MAX-NET.pr.n[ME];
   b.textContent='다시 뽑기 ('+left+'/'+RR_MAX+')'; b.disabled=left<=0||NET.pr.spin[ME]||!!NET.myRdy[round]; }
@@ -2518,6 +2676,7 @@ ov.addEventListener('click',ev=>{
     case 'reroll': myReroll(); break;
     case 'roll': rollDie(); break;
     case 'go': enhanceGo(); break;
+    case 'augGo': augGo(); break;
     case 'details': showDetails(); break;
     case 'pauseBack': showPause(); break;
     case 'login': login(); break;
@@ -2541,7 +2700,7 @@ addEventListener('keydown',e=>{
   else if(e.code==='KeyE') queueDevour();
   else if(e.code==='KeyR') queueRoar();
   else if(e.code==='KeyP'||e.code==='Escape') togglePause();
-  else if(e.code==='Enter'){ if(state==='menu'&&!ov.querySelector('input')) start(); else if(state==='clear') markReady(); else if(state==='enhance') enhanceGo(); }
+  else if(e.code==='Enter'){ if(state==='menu'&&!ov.querySelector('input')) start(); else if(state==='clear') markReady(); else if(state==='enhance') enhanceGo(); else if(state==='aug') augGo(); }
   else if(e.code==='Space'&&state==='enhance') rollDie();
 });
 addEventListener('keyup',e=>keys.delete(e.code));
@@ -2622,7 +2781,7 @@ function frame(now){
 requestAnimationFrame(frame);
 window.__game={get state(){return state},get P(){return P},get PL(){return PL},get enemies(){return enemies},get DC(){return DC},get DCT(){return DCT},
   get round(){return round}, dbg:x=>{ pend.x=x; },get MODE(){return MODE},get tickN(){return tickN},get score(){return score},get NET(){return NET},simHash, get shots(){return shots}, get tels(){return tels}, hurtE:(e,n)=>hurtE(e,n), setRound:n=>{ round=n; }, forcePat:id=>{ const e=enemies.find(o=>o.boss); if(!e) return; BOSS_PATS[e.t]=[id]; e.boss.pat=null; e.boss.cd=1; },
-  start, setupRound:()=>setupRound(), killSome:n=>{ for(let i=0;i<n;i++){ const e=enemies.find(o=>o.t==='P'||o.t==='N'); if(e) kill(e,false); } }, clear:()=>{ const ks=enemies.filter(e=>e.t==='K'); if(ks.length){ for(const k of ks) kill(k,false);} } };
+  giveAug:(id,i=ME)=>giveAug(PL[i],id), hurtByP:(e,n)=>{ KBY=P; const r=hurtE(e,n); KBY=null; return r; }, get ench(){return ench}, start, setupRound:()=>setupRound(), killSome:n=>{ for(let i=0;i<n;i++){ const e=enemies.find(o=>o.t==='P'||o.t==='N'); if(e) kill(e,false); } }, clear:()=>{ const ks=enemies.filter(e=>e.t==='K'); if(ks.length){ for(const k of ks) kill(k,false);} } };
 })();
 </script>
 </body>
