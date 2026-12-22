@@ -167,7 +167,7 @@
 (()=>{
 'use strict';
 // ===== 새 버전 자동 확인: 캐시된 옛 버전이면 한 번 새로고침 =====
-const BUILD='20261222210514';
+const BUILD='20261222214259';
 (async()=>{
   try{
     if(location.protocol==='file:') return;
@@ -267,13 +267,13 @@ const DEF={
   // ----- 보스 (5라운드마다 순서대로 등장) -----
   XP:{name:'The Pawn',boss:1,s:1,hp:150,atk:5,mv:null,at:null,wind:0,mvTxt:'패턴으로만 움직임',atTxt:'5초마다 패턴 하나를 골라 사용',
      note:'보스 · 원래 진영 기물들의 체력 1/10, 공격력 1/15를 흡수함 · 적이 쓰러져도 빨라지지 않음',
-     sp:['패턴','① 대검 베기: 대검을 머리 위로 치켜들고 1.7초 뒤 앞쪽 가로 7 × 세로 5칸에 공격력만큼 피해, 그 뒤 1칸 돌진<br>② 폰 던지기: 대검을 땅에 꽂고 폰을 들어 올린 뒤 1초 뒤 괴수에게 폰 10개를 0.1초 간격으로 던짐 (맞으면 공격력의 20% 피해 · 떨어진 자리에 폰이 생김)<br>③ 폰 소환: 대검을 땅에 꽂고 쿵쿵 뛰며 0.5초 뒤 랜덤한 위치에 폰 6마리를 0.1초 간격으로 소환']},
+     sp:['패턴','① 대검 베기: 대검을 머리 위로 치켜들고 1.7초 뒤 앞쪽 가로 7 × 세로 5칸에 공격력만큼 피해, 그 뒤 1칸 돌진<br>② 폰 던지기: 대검을 땅에 꽂고 폰을 들어 올린 뒤 1초 뒤 괴수에게 폰 10개를 0.1초 간격으로 던짐 · 던진 폰은 1초 뒤에 떨어짐 (맞으면 공격력의 20% 피해 · 떨어진 자리에 폰이 생김)<br>③ 폰 소환: 대검을 땅에 꽂고 쿵쿵 뛰며 0.5초 뒤 랜덤한 위치에 폰 6마리를 0.1초 간격으로 소환']},
   XB:{name:'The Bishop',boss:1,s:1,hp:200,atk:7,mv:null,at:null,wind:0,mvTxt:'패턴으로만 움직임',atTxt:'5초마다 패턴 하나를 골라 사용',
      note:'보스 · 원래 진영 기물들의 체력 1/10, 공격력 1/15를 흡수함 · 적이 쓰러져도 빨라지지 않음',
      sp:['패턴','① 저격: 몸을 낮추고 1초 조준한 뒤 등의 저격총으로 공격력만큼 피해, 그리고 주변 8×8 안의 랜덤한 곳으로 이동 (괴수 3칸 안으로는 안 감) × 5번<br>② 데저트이글 난사: 공중으로 20발을 쏘고, 1초 뒤 맵 랜덤한 칸에 떨어져 공격력의 30% 피해<br>③ 분신 순간이동: 몸이 흐려지며 분신이 어른거리고 2초 뒤 0.5초 간격으로 맵 랜덤한 곳에 순간이동하며 원래 자리에 비숍을 남김 × 5번 (괴수 7칸 안으로는 안 감)']},
   XK:{name:'The Knight with Pawn',boss:1,s:1,h:2,hp:150,atk:5,mv:null,at:null,wind:0,mvTxt:'패턴으로만 움직임',atTxt:'5초마다 패턴 하나를 골라 사용',
      note:'보스 · 원래 진영 기물들의 체력 1/10, 공격력 1/15를 흡수함 · 적이 쓰러져도 빨라지지 않음',
-     sp:['패턴','① 돌격: 말이 발을 구르며 검을 앞으로 겨누고 1초 뒤 괴수 쪽으로, 0.5초마다 나이트가 3칸 돌진 → 0.3초 뒤 폰이 앞쪽 7×3칸을 베어 공격력만큼 피해 (7번)<br>② 증원: 검을 하늘로 치켜들고 0.5초 뒤 랜덤한 위치에 나이트 3마리와 폰 3마리 소환<br>③ 기물 던지기: 기물을 머리 위로 들고 1.5초 뒤 나이트와 폰을 0.1초 간격으로 15번 던짐 (각각 공격력의 25% 피해)<br>2페이즈: 쓰러지면 폰이 말에서 내려 거대해지며 The Pawn이 됨 (말은 나이트로 남음)']},
+     sp:['패턴','① 돌격: 말이 발을 구르며 검을 앞으로 겨누고 1초 뒤 괴수 쪽으로, 0.5초마다 나이트가 3칸 돌진 → 0.3초 뒤 폰이 앞쪽 7×3칸을 베어 공격력만큼 피해 (7번)<br>② 증원: 검을 하늘로 치켜들고 0.5초 뒤 랜덤한 위치에 나이트 3마리와 폰 3마리 소환<br>③ 기물 던지기: 기물을 머리 위로 들고 1.5초 뒤 나이트와 폰을 0.1초 간격으로 15번 던짐 · 1초 뒤에 떨어짐 (각각 공격력의 25% 피해)<br>2페이즈: 쓰러지면 폰이 말에서 내려 거대해지며 The Pawn이 됨 (말은 나이트로 남음)']},
 };
 const CODEX_ORDER=['P','N','B','R','Q','K','H','C','T','S','W','O','L','E','M','G','D','F'];
 const GUNNERS=['B','Q','H','E','L'];
@@ -931,14 +931,14 @@ function bossStart(e){
   e.boss.pat=S;
   switch(id){
     case 'sw': { const f=bossFace(e); S.cells=frontRect(e,f,7,5); S.end=S.wind=34; addTel(e,S.cells,34); break; }
-    case 'th': S.wind=20; S.end=20+18+14; break;
+    case 'th': S.wind=20; S.end=20+18+20; break;
     case 'su': S.wind=10; S.end=20; break;
     case 'sn': S.end=4*24+20; break;
     case 'rain': S.end=40; break;
     case 'tp': S.wind=40; S.end=80; break;
     case 'ch': { const f=bossFace(e); S.f=f; S.wind=20; S.end=20+66; addTel(e,chargeLane(e,f),20,true); break; }
     case 'sum': S.wind=S.end=10; break;
-    case 'th2': S.wind=30; S.end=30+28+14; break;
+    case 'th2': S.wind=30; S.end=30+28+20; break;
   }
   SFX.warn();
 }
@@ -979,7 +979,7 @@ function bossDash(e,f,n){
 function bossThrow(e,k,ratio,spawn){
   if(!TG) return; const c=center(e);
   const x=clamp(TG.x+rint(-1,1),0,N-1), y=clamp(TG.y+rint(-1,1),0,N-1);
-  shots.push({k,x,y,ox:c.x,oy:c.y-0.5,s:tickN,e:tickN+14,dmg:e.atk*ratio,spawn:spawn?1:0,team:e.team});
+  shots.push({k,x,y,ox:c.x,oy:c.y-0.5,s:tickN,e:tickN+20,dmg:e.atk*ratio,spawn:spawn?1:0,team:e.team});
   SFX.toss();
 }
 function bossSummon(e,k){
