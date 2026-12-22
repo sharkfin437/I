@@ -54,6 +54,14 @@
   .chips{display:flex;gap:4px;flex-wrap:wrap;justify-content:center;min-height:18px}
   .chips span{font-size:11px;background:#2b2520;padding:1px 6px;box-shadow:inset 0 0 0 1px #5b4f45}
   .chips span.x{color:#ff6b5c}
+  .augs{display:flex;gap:8px;justify-content:center;width:min(720px,100%)}
+  @media (max-width:560px){ .augs{flex-direction:column} }
+  .augc{flex:1 1 0;min-width:0;background:#1b1714;border:2px solid #000;box-shadow:inset 0 0 0 1px #5b4f45,4px 4px 0 #000;padding:12px;cursor:pointer;text-align:left;display:flex;flex-direction:column;gap:6px}
+  .augc:hover{box-shadow:inset 0 0 0 1px #a8988a,4px 4px 0 #000}
+  .augc.on{background:#2e261c;box-shadow:inset 0 0 0 2px #ffe08a,4px 4px 0 #000}
+  .augc .tier{font-size:11px;color:#cfc8bd}.augc .tier b{color:#ffe08a}
+  .augc .nm{font-size:19px;color:#fff;text-shadow:2px 2px 0 #000}
+  .augc .ds{font-size:11px;line-height:1.7;color:#cfc8bd}
   .legend{font-size:10.5px;line-height:1.8;color:#9d958a;background:#1b1714;padding:8px 12px;box-shadow:inset 0 0 0 1px #3a332d;text-align:left}
   .det{width:min(520px,100%);display:flex;flex-direction:column;gap:8px;text-align:left}
   .det section{background:#1b1714;border:2px solid #000;box-shadow:inset 0 0 0 1px #5b4f45;padding:9px 12px;font-size:11.5px;line-height:1.8;color:#d6cfc4}
@@ -167,7 +175,7 @@
 (()=>{
 'use strict';
 // ===== 새 버전 자동 확인: 캐시된 옛 버전이면 한 번 새로고침 =====
-const BUILD='20261223080729';
+const BUILD='20261223081218';
 (async()=>{
   try{
     if(location.protocol==='file:') return;
@@ -884,8 +892,8 @@ const AUGS=[
 const AUGD=Object.fromEntries(AUGS.map(a=>[a.id,a]));
 const A=(p,id)=>(p&&p.aug&&p.aug[id])||0;
 const augStack=a=>a.max===1?'중첩 불가':a.max?'최대 '+a.max+'번 중첩':'중첩 가능';
-const hpMul=p=>1+0.3*A(p,'hide');
-const atkMul=p=>(1+0.2*A(p,'body'))*(p.rebA>tickN?1.25:1);
+const hpMul=(p,x)=>1+0.3*(A(p,'hide')+(x==='hide'?1:0));
+const atkMul=(p,x)=>(1+0.2*(A(p,'body')+(x==='body'?1:0)))*(p.rebA>tickN?1.25:1);
 const spdMul=p=>(1+0.3*A(p,'boots'))*(p.rebM>tickN?1.35:1);
 const panDur=(p,b)=>Math.round(b*(1+A(p,'chaos')));
 const slamCd=p=>Math.round((A(p,'bite')?30:40)*(1-0.3*A(p,'quick')));
@@ -898,7 +906,7 @@ function recalc(p,heal=true){
   p.max=m; if(d>0&&heal) p.hp+=d; p.hp=Math.min(p.hp,p.max);
   p.atk=r3(p.batk*atkMul(p));
 }
-function rollAug(p){ const l=AUGS.filter(a=>!a.max||A(p,a.id)<a.max); return l.length?l[Math.floor(R()*l.length)].id:null; }
+function rollAugs(p,n=3){ const l=AUGS.filter(a=>!a.max||A(p,a.id)<a.max).map(a=>a.id), o=[]; while(o.length<n&&l.length) o.push(l.splice(Math.floor(R()*l.length),1)[0]); return o; }
 function giveAug(p,id){ if(!id) return; p.aug[id]=(p.aug[id]||0)+1; recalc(p); }
 let KBY=null;   // 지금 피해를 주고 있는 괴수 (처치 효과용)
 const BRAIN_NO=['K','C','D','G','F','T'];
@@ -1192,7 +1200,7 @@ function setupRound(){
   if(isBossRound(round)) setupBoss();
 }
 function mkPlayer(i,name){
-  return {id:i,name:name||'',team:MODE==='pvp'?i:0,x:0,y:0,hp:10,max:10,atk:2,bmax:10,batk:2,aug:{},inv:0,dash:null,biteQ:[],rebM:0,rebA:0,augNew:null,mv:null,cd:{slam:0,dev:0,roar:0},hurtT:-1e9,face:[0,-1],
+  return {id:i,name:name||'',team:MODE==='pvp'?i:0,x:0,y:0,hp:10,max:10,atk:2,bmax:10,batk:2,aug:{},inv:0,dash:null,biteQ:[],rebM:0,rebA:0,augOff:[],mv:null,cd:{slam:0,dev:0,roar:0},hurtT:-1e9,face:[0,-1],
     sleep:0,frz:0,panic:0,dead:false,enh:{hp:0,atk:0},enhLog:[],slam:null,slamHit:null,slamFx:null,dev:null,roar:null,aim:-Math.PI/2,inMove:[0,0],bonus:{hp:0,atk:0}};
 }
 function newGame(){   // 혼자 하기
@@ -2235,6 +2243,7 @@ function showEnhance(nr=round){
   const goTxt=nr>1?'강화 끝 · 재앙 뽑기':(MODE==='single'?'라운드 1 시작':'강화 끝');
   showOv(`${nr>1?`<h1>체크메이트!</h1><h2>라운드 ${nr-1} 클리어 · 라운드 ${nr} 전에 주사위로 괴수를 강화하세요</h2>`:`<h1>강화</h1><h2>라운드 ${nr} 시작 전 · 주사위로 괴수를 강화하세요</h2>`}
     ${MODE==='coop'?`<p>강화는 각자 따로 해요. 둘 다 끝나면 ${nr>1?'재앙을 함께 뽑아요':'라운드가 시작돼요'}.${P.dead?' (쓰러진 괴수는 다음 라운드에 체력 절반으로 부활해요)':''}</p>`:''}
+    ${augPick?`<p>선택한 증강: <b style="color:#ffe08a">${esc(AUGD[augPick].name)}</b> (강화를 끝내면 적용)</p>`:''}
     <div class="die" id="die"></div>
     <div class="eres" id="eRes">&nbsp;</div>
     <div class="chips" id="eChips"></div>
@@ -2247,7 +2256,7 @@ function renderEnhance(){
   if(!ench||!$('eSum'))return;
   $('eChips').innerHTML=ench.rolls.map((n,i)=>n===1&&i===0?'<span style="color:#ffe08a">1</span>':`<span class="${n===1?'x':''}">${n}</span>`).join('');
   $('eSum').innerHTML=`이번 라운드 강화: <b style="color:${ench.dead?'#ff6b5c':'#ffe08a'}">${ench.dead?'실패 (전부 사라짐)':enhSumTxt(ench.hp,ench.atk)}</b><br>`+
-    `괴수: 체력 ${fmt(P.hp)} / ${fmt(P.max)} · 공격력 ${fmt2(P.atk)}`+(ench.hp||ench.atk?` → 체력 ${fmt(P.hp+ench.hp*hpMul(P))} / ${fmt(r3((P.bmax+ench.hp)*hpMul(P)))} · 공격력 ${fmt2(r3((P.batk+ench.atk)*atkMul(P)))}`:'');
+    `괴수: 체력 ${fmt(P.hp)} / ${fmt(P.max)} · 공격력 ${fmt2(P.atk)}`+(ench.hp||ench.atk||augPick==='hide'||augPick==='body'?` → 체력 ${fmt(P.hp+r3((P.bmax+ench.hp)*hpMul(P,augPick))-P.max)} / ${fmt(r3((P.bmax+ench.hp)*hpMul(P,augPick)))} · 공격력 ${fmt2(r3((P.batk+ench.atk)*atkMul(P,augPick)))}`:'');
   $('rollBtn').disabled=ench.dead||ench.rolling; $('goBtn').disabled=ench.rolling;
   if(ench.dead) $('rollBtn').textContent='더 이상 굴릴 수 없음';
 }
@@ -2281,13 +2290,15 @@ function rollDie(){
 }
 function shakeOv(){ const i=ov.querySelector('.inner'); if(!i)return; i.animate([{transform:'translateX(-6px)'},{transform:'translateX(6px)'},{transform:'translateX(-3px)'},{transform:'none'}],{duration:260}); }
 function applyEnh(p,res,nr){
-  p.bmax+=res.hp; p.batk+=res.atk; recalc(p);
+  p.bmax+=res.hp; p.batk+=res.atk;
+  if(res.aug&&(p.augOff||[]).includes(res.aug)) giveAug(p,res.aug);
+  p.augOff=[]; recalc(p);
   p.enh.hp+=res.hp; p.enh.atk+=res.atk;
   p.enhLog.push({round:nr,hp:res.hp,atk:res.atk,rolls:res.rolls,failed:res.failed});
 }
 function enhanceGo(){
   if(state!=='enhance'||!ench||ench.rolling)return;
-  const nr=ench.nr, res={hp:ench.hp,atk:ench.atk,rolls:ench.rolls.slice(),failed:ench.dead}; ench=null;
+  const nr=ench.nr, res={hp:ench.hp,atk:ench.atk,rolls:ench.rolls.slice(),failed:ench.dead,aug:augPick||null}; ench=null; augPick=null;
   if(MODE==='single'){ applyEnh(P,res,nr); afterEnh(nr); return; }
   NET.myEnh[nr]=res; netSend({k:'enh',r:nr,res});
   state='enhwait';
@@ -2361,30 +2372,30 @@ function roundClear(){
   if(state!=='play')return;
   state='clear'; SFX.win();
   const boss=isBossRound(round);
-  if(boss) for(const p of PL){ const id=rollAug(p); p.augNew=id; giveAug(p,id); }   // 두 화면에서 같은 결과
+  augPick=null;
+  if(boss) for(const p of PL) p.augOff=rollAugs(p);   // 후보 3개는 두 화면에서 같음 · 고른 증강은 강화 결과와 함께 적용
   setTimeout(()=>{ if(state==='clear'){ if(boss) showAug(round+1); else showEnhance(round+1); } },900);
 }
-let augNr=0;
+let augNr=0, augPick=null;
 function showAug(nr){
-  state='aug'; augNr=nr;
-  const o=MODE==='coop'?PL[1-ME]:null, a=AUGD[P.augNew];
-  showOv(`<h1>증강 획득!</h1><h2>${esc(DEF[bossOf(nr-1)].name)} 처치 보상 · 증강을 무작위로 하나 얻어요</h2>
-    <div class="roll"><div class="tier" id="aTier">&nbsp;</div><div class="nm" id="aName">?</div><div class="ds" id="aDesc">&nbsp;</div></div>
-    ${o&&o.augNew?`<p id="aMate" style="visibility:hidden">${esc(o.name)} 님의 증강: <b>${esc(AUGD[o.augNew].name)}</b></p>`:''}
-    <button class="btn" data-act="augGo" id="augBtn" disabled>강화하러 가기${MOBILE?'':' (Enter)'}</button>`);
-  let n=0; const total=16;
-  const spin=()=>{
-    if(state!=='aug'||!$('aName')) return;
-    if(n<total){ $('aName').textContent=lpick(AUGS).name; $('aTier').textContent='증강'; SFX.tickR(); n++; setTimeout(spin,60+n*10); return; }
-    if(a){ const c=A(P,a.id); $('aTier').textContent='증강 · '+augStack(a); $('aName').textContent=a.name+(c>1?' ×'+c:''); $('aDesc').textContent=a.desc; }
-    else { $('aName').textContent='더 얻을 증강이 없습니다'; }
-    if($('aMate')) $('aMate').style.visibility='visible';
-    SFX.reveal(-1); $('augBtn').disabled=false;
-  };
-  spin();
+  state='aug'; augNr=nr; augPick=null;
+  const offs=P.augOff||[];
+  if(!offs.length){ showEnhance(nr); return; }
+  showOv(`<h1>증강 선택</h1><h2>${esc(DEF[bossOf(nr-1)].name)} 처치 보상 · 3개 중 하나를 고르세요</h2>
+    <div class="augs">${offs.map((id,i)=>{ const a=AUGD[id], c=A(P,id); return `<div class="augc" data-act="augPick" data-id="${id}" id="ac${i}">
+      <div class="tier">${MOBILE?'':`<b>${i+1}</b> · `}${augStack(a)}${c?` · 보유 ${c}`:''}</div><div class="nm">${esc(a.name)}</div><div class="ds">${esc(a.desc)}</div></div>`; }).join('')}</div>
+    <button class="btn" data-act="augGo" id="augBtn" disabled>증강을 골라 주세요</button>`);
+  [...ov.querySelectorAll('.augc')].forEach((el,i)=>el.animate([{transform:'translateY(14px)',opacity:0},{transform:'none',opacity:1}],{duration:260,delay:i*90,fill:'backwards'}));
+  SFX.reveal(-1);
 }
-function augGo(){ const b=$('augBtn'); if(state!=='aug'||!b||b.disabled) return; showEnhance(augNr);
+function pickAug(id){
+  if(state!=='aug'||!(P.augOff||[]).includes(id)) return;
+  augPick=id; SFX.tickR();
+  for(const el of ov.querySelectorAll('.augc')) el.classList.toggle('on',el.dataset.id===id);
+  const b=$('augBtn'); b.disabled=false; b.textContent=AUGD[id].name+' 선택 · 강화하러 가기'+(MOBILE?'':' (Enter)');
 }
+function augGo(){ const b=$('augBtn'); if(state!=='aug'||!b||b.disabled||!augPick) return; showEnhance(augNr); }
+
 function spinReveal(ids,picks,done){
   let n=0; const total=18;
   const spin=()=>{
@@ -2677,6 +2688,7 @@ ov.addEventListener('click',ev=>{
     case 'roll': rollDie(); break;
     case 'go': enhanceGo(); break;
     case 'augGo': augGo(); break;
+    case 'augPick': pickAug(b.dataset.id); break;
     case 'details': showDetails(); break;
     case 'pauseBack': showPause(); break;
     case 'login': login(); break;
@@ -2702,6 +2714,7 @@ addEventListener('keydown',e=>{
   else if(e.code==='KeyP'||e.code==='Escape') togglePause();
   else if(e.code==='Enter'){ if(state==='menu'&&!ov.querySelector('input')) start(); else if(state==='clear') markReady(); else if(state==='enhance') enhanceGo(); else if(state==='aug') augGo(); }
   else if(e.code==='Space'&&state==='enhance') rollDie();
+  else if(state==='aug'&&/^Digit[1-3]$/.test(e.code)){ const id=(P.augOff||[])[+e.code[5]-1]; if(id) pickAug(id); }
 });
 addEventListener('keyup',e=>keys.delete(e.code));
 addEventListener('blur',()=>keys.clear());
