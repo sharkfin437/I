@@ -176,7 +176,7 @@
 (()=>{
 'use strict';
 // ===== 새 버전 자동 확인: 캐시된 옛 버전이면 한 번 새로고침 =====
-const BUILD='20261225131903';
+const BUILD='20261225164318';
 (async()=>{
   try{
     if(location.protocol==='file:') return;
@@ -726,6 +726,7 @@ const SFX={
   slam(){ tone({f:130,f2:38,type:'sine',dur:0.3,vol:0.45}); noise({dur:0.28,vol:0.3,type:'lowpass',f:900,f2:90}); noise({dur:0.15,vol:0.12,type:'bandpass',f:400,f2:200,q:6,delay:0.03}); },
   quake(){ tone({f:70,f2:28,type:'sine',dur:0.9,vol:0.55}); noise({dur:1.1,vol:0.32,type:'lowpass',f:700,f2:60}); noise({dur:0.4,vol:0.15,type:'bandpass',f:1800,f2:400,q:1,delay:0.05}); },
   jump(){ noise({dur:0.35,vol:0.18,type:'bandpass',f:300,f2:2400,q:2}); tone({f:120,f2:520,type:'sawtooth',dur:0.3,vol:0.08,lp:1500}); },
+  crit(){ noise({dur:0.06,vol:0.18,type:'highpass',f:4000}); tone({f:1500,f2:2400,type:'square',dur:0.07,vol:0.05}); },
   chomp(rep){ const p=rep?0.85:1+Math.random()*0.1; noise({dur:0.035,vol:0.22,type:'highpass',f:2600*p}); tone({f:300*p,f2:90,type:'square',dur:0.06,vol:0.07,lp:1400}); },
   bite(){ noise({dur:0.05,vol:0.2,type:'highpass',f:2500}); noise({dur:0.05,vol:0.2,type:'highpass',f:2000,delay:0.07}); tone({f:220,f2:70,type:'sawtooth',dur:0.14,vol:0.12,lp:900}); },
   swallow(){ tone({f:260,f2:60,type:'sine',dur:0.4,vol:0.22,vib:18,delay:0.12}); noise({dur:0.3,vol:0.1,type:'lowpass',f:500,f2:120,q:8,delay:0.12}); },
@@ -914,14 +915,21 @@ const AUGS=[
 const AUGD=Object.fromEntries(AUGS.map(a=>[a.id,a]));
 const A=(p,id)=>(p&&p.aug&&p.aug[id])||0;
 const augStack=a=>a.max===1?'중첩 불가':a.max?'최대 '+a.max+'번 중첩':'중첩 가능';
-const hpMul=(p,x)=>1+0.3*(A(p,'hide')+(x==='hide'?1:0));
-const atkMul=(p,x)=>(1+0.2*(A(p,'body')+(x==='body'?1:0)))*(p.rebA>tickN?1.25:1);
-const spdMul=p=>(1+0.3*A(p,'boots'))*(p.rebM>tickN?1.35:1);
+const ST=(p,k)=>(p&&p.st&&p.st[k])||0;   // 실험실·도박으로 얻은 능력치 (횟수)
+const hpMul=(p,x)=>Math.max(0.1,1+0.3*(A(p,'hide')+(x==='hide'?1:0))+0.1*ST(p,'hp'));
+const atkMul=(p,x)=>Math.max(0.1,1+0.2*(A(p,'body')+(x==='body'?1:0))+0.1*ST(p,'atk'))*(p.rebA>tickN?1.25:1);
+const spdMul=p=>(1+0.3*A(p,'boots')+0.2*ST(p,'spd'))*(p.rebM>tickN?1.35:1);
+const cdMul=p=>Math.max(0.05,1-0.07*ST(p,'cd'));
+const critOf=p=>0.05+0.05*ST(p,'crit');                 // 괴수만 크리티컬 (기본 5%) · 터지면 피해 +50%
+const healMul=p=>1+0.04*ST(p,'heal');
+const CD_MIN=2;                                          // 모든 스킬 재사용 대기시간은 0.1초보다 짧아지지 않음
 const panDur=(p,b)=>Math.round(b*(1+A(p,'chaos')));
-const slamCd=p=>Math.round((A(p,'bite')?30:40)*(1-0.3*A(p,'quick')));
-const devCd=p=>Math.round(100*(1-0.3*A(p,'glut')));
-const roarCd=p=>A(p,'dash')?300:A(p,'ice')?700:600;
-const execThr=p=>0.15+0.06*A(p,'glut');   // 대식가 30% = 감소한 쿨타임 5%당 +1% → +6%
+const slamCd=p=>Math.max(CD_MIN,Math.round((A(p,'bite')?30:40)*(1-0.3*A(p,'quick'))*cdMul(p)));
+const devRaw=p=>(1-0.3*A(p,'glut'))*cdMul(p);
+const devCd=p=>Math.max(CD_MIN,Math.round(100*devRaw(p)));
+const roarCd=p=>Math.max(CD_MIN,Math.round((A(p,'dash')?300:A(p,'ice')?700:600)*cdMul(p)));
+const execThr=p=>0.15+(1-devRaw(p))*0.2;   // 포식 쿨타임을 줄인 비율 5%당 처형 기준치 +1%
+const pCrit=(p,d)=>R()<critOf(p)?r3(d*1.5):d;
 const r3=v=>Math.round(v*1000)/1000;
 // 최종 능력치 = 기본(강화 포함) × 증강 배율 (배율은 항상 마지막에 계산)
 function recalc(p,heal=true){
@@ -933,7 +941,7 @@ function rollAugs(p,n=3){ const l=AUGS.filter(a=>(!a.max||A(p,a.id)<a.max)&&!(a.
 function giveAug(p,id){ if(!id) return; p.aug[id]=(p.aug[id]||0)+1; recalc(p); }
 let KBY=null;   // 지금 피해를 주고 있는 괴수 (처치 효과용)
 const BRAIN_NO=['K','C','D','G','F','T'];
-function healP(p,v){ if(p.dead||v<=0) return; const h=Math.min(v,p.max-p.hp); if(h<=0) return; p.hp+=h; pop(p.x*CS+8,(p.y-1)*CS-4,'+'+fmt(h),'#ffffff'); }
+function healP(p,v){ v*=healMul(p); if(p.dead||v<=0) return; const h=Math.min(v,p.max-p.hp); if(h<=0) return; p.hp+=h; pop(p.x*CS+8,(p.y-1)*CS-4,'+'+fmt(h),'#ffffff'); }
 function onPlayerKill(p,e){
   const so=A(p,'soul'); if(so) healP(p,0.25*so);
   if(A(p,'rebel')&&(e.t==='Q'||e.t==='H')){
@@ -1301,10 +1309,11 @@ function setupRound(){
   if(isBossRound(round)) setupBoss();
 }
 function mkPlayer(i,name){
-  return {id:i,name:name||'',team:MODE==='pvp'?i:0,x:0,y:0,hp:10,max:10,atk:2,bmax:10,batk:2,aug:{},inv:0,dash:null,biteQ:[],rebM:0,rebA:0,augOff:[],mv:null,cd:{slam:0,dev:0,roar:0},hurtT:-1e9,face:[0,-1],
+  return {id:i,name:name||'',team:MODE==='pvp'?i:0,x:0,y:0,hp:10,max:10,atk:2,bmax:10,batk:2,aug:{},st:{},inv:0,dash:null,biteQ:[],rebM:0,rebA:0,augOff:[],mv:null,cd:{slam:0,dev:0,roar:0},hurtT:-1e9,face:[0,-1],
     sleep:0,frz:0,panic:0,dead:false,enh:{hp:0,atk:0},enhLog:[],slam:null,slamHit:null,slamFx:null,dev:null,roar:null,aim:-Math.PI/2,inMove:[0,0],bonus:{hp:0,atk:0}};
 }
 function newGame(){   // 혼자 하기
+  disAdj=0;
   MODE='single'; MUL=1; ME=0; setBoard(16); rngS=lrint(1,2e9); tickN=0; uid=0;
   resetDC(); DCT=[blankDC(),blankDC()]; round=1; kills=0;
   PL=[mkPlayer(0,'')]; P=PL[0];
@@ -1521,9 +1530,10 @@ function hurtE(e,amount,swallow){
     if(enemies.filter(o=>o.team===e.team).length-1>=8){ e.flashT=now; pop(px_,py_,'0','#9a9a9a'); SFX.clink(); return {killed:false}; }
   }
   if(e.sealed>0){ e.flashT=now; pop(px_,py_,'0','#9a9a9a'); SFX.clink(); return {killed:false}; }
-  const before=e.hp; e.hp-=amount; e.flashT=now; SFX.hit();
+  let cr=false; if(KBY&&R()<critOf(KBY)){ amount=r3(amount*1.5); cr=true; }
+  const before=e.hp; e.hp-=amount; e.flashT=now; SFX.hit(); if(cr) SFX.crit();
   if(KBY&&A(KBY,'bleed')){ e.bleed=tickN+60; e.bleedBy=KBY.id; }
-  pop(px_,py_,'-'+fmt(amount),'#ffffff');
+  pop(px_,py_,'-'+fmt(amount)+(cr?'!':''),cr?'#ffd34a':'#ffffff');
   if(e.t==='K'&&e.hp<=0&&enemies.some(o=>o.t==='S'&&o.team===e.team)){ e.hp=1; SFX.clink(); return {killed:false}; }
   if(e.t==='O'&&e.hp>0){ e.hits++; if(e.hits%3===0){ e.hp=Math.min(e.max,e.hp+2); setTimeout(()=>pop(px_,py_-6,'+2','#ffffff'),200); } }
   if(e.t==='XK'&&e.hp<=0){ bossPhase2(e); return {killed:false}; }
@@ -1635,7 +1645,7 @@ function applySlam(p,ang){
   const hits=enemies.filter(e=>e.team!==p.team&&cells.some(c=>covers(e,c.x,c.y)));
   KBY=p;
   for(const e of hits){ if(!enemies.includes(e)) continue; const r=hurtE(e,p.atk); if(!r.killed&&enemies.includes(e)) e.panic=Math.max(e.panic,panDur(p,40)); if(state!=='play')return; }
-  if(MODE==='pvp') for(const q of PL){ if(q.team!==p.team&&!q.dead&&cells.some(c=>onP(q,c.x,c.y))){ q.panic=Math.max(q.panic,40); hurtP(q,p.atk,{x:q.x,y:q.y}); if(state!=='play')return; } }
+  if(MODE==='pvp') for(const q of PL){ if(q.team!==p.team&&!q.dead&&cells.some(c=>onP(q,c.x,c.y))){ q.panic=Math.max(q.panic,40); hurtP(q,pCrit(p,p.atk),{x:q.x,y:q.y}); if(state!=='play')return; } }
 }
 function pgap(p,q){ return gapTo(q.x-1,q.y-1,3,p); }
 function doDevour(p){
@@ -1651,7 +1661,7 @@ function doDevour(p){
   if(C.q){
     const q=C.q, v=pRender(q);
     p.dev={t0:now,tx:v.x*CS+8,ty:v.y*CS+8,killed:false,type:null};
-    hurtP(q,p.atk*1.5,{x:q.x,y:q.y});
+    hurtP(q,pCrit(p,p.atk*1.5),{x:q.x,y:q.y});
     return;
   }
   const e=C.e, v=visPos(e,now);
@@ -1659,7 +1669,7 @@ function doDevour(p){
   p.dev={t0:now,tx:(v.x+(e.s-1)/2)*CS+8,ty:(v.y+((e.h||e.s)-1)/2)*CS+8,killed:r.killed,type:e.t,team:e.team};
   if(r.killed){
     SFX.swallow();
-    const heal=Math.max(0,r.over)/2;
+    const heal=Math.max(0,r.over)/2*healMul(p);
     if(heal>0){ p.hp=Math.min(p.max,p.hp+heal); setTimeout(()=>{ pop(p.x*CS+8,(p.y-1)*CS-4,'+'+fmt(heal),'#ffffff'); SFX.heal(); },320); }
   }
 }
@@ -2395,13 +2405,14 @@ let ench=null;
 function dieHTML(n){ return Array.from({length:9},(_,i)=>`<i class="${PIPS[n].includes(i)?'on':''}"></i>`).join(''); }
 function setDie(n){ const d=$('die'); if(!d)return; d.innerHTML=dieHTML(n); d.classList.toggle('one',n===1); }
 function enhSumTxt(hp,atk){ const a=[]; if(hp) a.push('체력 +'+fmt(hp)); if(atk) a.push('공격력 +'+fmt2(atk)); return a.length?a.join(' · '):'없음'; }
-function showEnhance(nr=round){
+function showDice(nr){
   ench={hp:0,atk:0,rolls:[],dead:false,rolling:false,last:0,nr};
   state='enhance';
   const goTxt=nr>1?'강화 끝 · 재앙 뽑기':(MODE==='single'?'라운드 1 시작':'강화 끝');
   showOv(`${nr>1?`<h1>체크메이트!</h1><h2>라운드 ${nr-1} 클리어 · 라운드 ${nr} 전에 주사위로 괴수를 강화하세요</h2>`:`<h1>강화</h1><h2>라운드 ${nr} 시작 전 · 주사위로 괴수를 강화하세요</h2>`}
     ${MODE==='coop'?`<p>강화는 각자 따로 해요. 둘 다 끝나면 ${nr>1?'재앙을 함께 뽑아요':'라운드가 시작돼요'}.${P.dead?' (쓰러진 괴수는 다음 라운드에 체력 절반으로 부활해요)':''}</p>`:''}
     ${augPick?`<p>선택한 증강: <b style="color:#ffe08a">${esc(AUGD[augPick].name)}</b> (강화를 끝내면 적용)</p>`:''}
+    <p style="color:#ffe08a">이번 이벤트 · 주사위</p>
     <div class="die" id="die"></div>
     <div class="eres" id="eRes">&nbsp;</div>
     <div class="chips" id="eChips"></div>
@@ -2448,20 +2459,123 @@ function rollDie(){
 }
 function shakeOv(){ const i=ov.querySelector('.inner'); if(!i)return; i.animate([{transform:'translateX(-6px)'},{transform:'translateX(6px)'},{transform:'translateX(-3px)'},{transform:'none'}],{duration:260}); }
 function applyEnh(p,res,nr){
-  p.bmax+=res.hp; p.batk+=res.atk;
+  if(!p.st) p.st={};
+  if(res.sac) for(let i=0;i<res.sac;i++){ p.bmax-=4/hpMul(p); recalc(p); }          // 최대 체력 정확히 4씩 희생
+  for(const o of res.lab||[]){ if(o.startsWith('aug:')){ const id=o.slice(4); if(AUGD[id]&&augOK(p,id,[])) giveAug(p,id); } else p.st[o]=(p.st[o]||0)+1; }
+  if(res.gmb){ if(res.gmb.k==='dis') disAdj+=res.gmb.ok?-1:1; else p.st[res.gmb.k]=(p.st[res.gmb.k]||0)+(res.gmb.ok?1:-1); }
+  p.bmax+=res.hp||0; p.batk+=res.atk||0;
   if(res.aug&&(p.augOff||[]).includes(res.aug)) giveAug(p,res.aug);
   p.augOff=[]; recalc(p);
-  p.enh.hp+=res.hp; p.enh.atk+=res.atk;
-  p.enhLog.push({round:nr,hp:res.hp,atk:res.atk,rolls:res.rolls,failed:res.failed});
+  p.enh.hp+=res.hp||0; p.enh.atk+=res.atk||0;
+  p.enhLog.push({round:nr,ev:res.ev||'dice',hp:res.hp||0,atk:res.atk||0,rolls:res.rolls||[],failed:!!res.failed,txt:res.txt||''});
 }
 function enhanceGo(){
   if(state!=='enhance'||!ench||ench.rolling)return;
-  const nr=ench.nr, res={hp:ench.hp,atk:ench.atk,rolls:ench.rolls.slice(),failed:ench.dead,aug:augPick||null}; ench=null; augPick=null;
+  const nr=ench.nr, res={ev:'dice',hp:ench.hp,atk:ench.atk,rolls:ench.rolls.slice(),failed:ench.dead};
+  res.txt='주사위 '+(res.rolls.length?res.rolls.join(', '):'굴리지 않음')+' → '+(res.failed?'강화 실패':enhSumTxt(res.hp,res.atk));
+  ench=null; finishEvent(res,nr);
+}
+// 이벤트 결과는 각자 화면에서 정해지고, 결과만 보내서 두 화면에서 같은 순서로 적용됨
+function finishEvent(res,nr){
+  res.aug=augPick||null; augPick=null; EV=null;
   if(MODE==='single'){ applyEnh(P,res,nr); afterEnh(nr); return; }
   NET.myEnh[nr]=res; netSend({k:'enh',r:nr,res});
   state='enhwait';
-  showOv(`<h1>강화 완료</h1><h2>${esc(PL[1-ME].name)} 님이 강화를 끝내기를 기다리는 중...</h2><p>내 강화: ${res.failed?'<span style="color:#ff6b5c">실패</span>':enhSumTxt(res.hp,res.atk)}</p>`);
+  showOv(`<h1>이벤트 완료</h1><h2>${esc(PL[1-ME].name)} 님이 끝내기를 기다리는 중...</h2><p>${esc(res.txt||'')}</p>`);
   checkEnh(nr);
+}
+const TESTEV=new URLSearchParams(location.search).get('ev');
+let EV=null, disAdj=0;
+const EV_NAMES={dice:'주사위',lab:'실험실',gift:'선물',gamble:'도박의 장'};
+function showEnhance(nr=round){
+  const k=EV_NAMES[TESTEV]?TESTEV:lpick(['dice','lab','gift','gamble']);
+  if(k==='dice'){ showDice(nr); return; }
+  EV={k,nr,done:false,busy:false}; state='event';
+  ({lab:showLab,gift:showGift,gamble:showGamble})[k](nr);
+}
+function evHead(nr,sub){
+  return `${nr>1?`<h1>체크메이트!</h1><h2>라운드 ${nr-1} 클리어 · 라운드 ${nr} 전 이벤트</h2>`:`<h1>${EV_NAMES[EV.k]}</h1><h2>라운드 ${nr} 시작 전 이벤트</h2>`}
+    <p style="color:#ffe08a">이번 이벤트 · ${EV_NAMES[EV.k]}</p><p>${sub}</p>
+    ${MODE==='coop'?`<p class="dim">이벤트는 각자 따로 나와요. 둘 다 끝나면 ${nr>1?'재앙을 함께 뽑아요':'라운드가 시작돼요'}.</p>`:''}
+    ${augPick?`<p>선택한 증강: <b style="color:#ffe08a">${esc(AUGD[augPick].name)}</b> (이벤트를 끝내면 적용)</p>`:''}`;
+}
+const evGoTxt=nr=>(nr>1?'끝내기 · 재앙 뽑기':(MODE==='single'?'라운드 1 시작':'끝내기'))+(MOBILE?'':' (Enter)');
+function evDone(){
+  const b=$('evDone'); if(state!=='event'||!EV||!b||b.disabled||EV.busy) return;
+  const nr=EV.nr, base={hp:0,atk:0,rolls:[],failed:false};
+  if(EV.k==='lab') finishEvent({...base,ev:'lab',sac:EV.sac,lab:EV.lab.slice(),txt:EV.sac?'실험실 · 최대 체력 -'+4*EV.sac+' → '+EV.lab.map(labTxt).join(', '):'실험실 · 희생하지 않음'},nr);
+  else if(EV.k==='gift') finishEvent({...base,ev:'gift',hp:EV.hp,atk:EV.atk,txt:'선물 · 최대 체력 +'+fmt(EV.hp)+' · 공격력 +'+fmt(EV.atk)},nr);
+  else if(EV.k==='gamble') finishEvent({...base,ev:'gamble',gmb:EV.res?{k:EV.g,ok:EV.res.ok}:null,txt:EV.res?'도박의 장 · '+(EV.res.ok?'성공':'실패')+': '+(EV.res.ok?GMB[EV.g].win:GMB[EV.g].lose):'도박의 장 · 도박하지 않음'},nr);
+}
+// --- 실험실: 최대 체력 4를 희생해 무작위 능력 (최대 3번)
+const LAB=[['crit',20,'크리티컬 확률 +5%'],['atk',10,'공격력 +10%'],['spd',20,'이동 속도 +20%'],['aug',10,'무작위 증강 획득'],['cd',15,'모든 스킬 재사용 대기시간 -7%'],['heal',25,'모든 회복량 +4%']];
+const labTxt=o=>o.startsWith('aug:')?'증강 '+AUGD[o.slice(4)].name:LAB.find(l=>l[0]===o)[2];
+const labMax=()=>r3(P.max-4*EV.sac);
+const canSac=()=>EV&&EV.sac<3&&labMax()>4;
+function augOK(p,id,extra){ const a=AUGD[id], c=A(p,id)+extra.filter(x=>x===id).length, has=k=>A(p,k)||extra.includes(k);
+  return (!a.max||c<a.max)&&!(id==='ice'&&has('dash'))&&!(id==='dash'&&has('ice')); }
+function showLab(nr){
+  Object.assign(EV,{sac:0,lab:[]});
+  showOv(evHead(nr,'최대 체력 4를 희생하면 무작위 능력을 하나 얻어요. 최대 3번까지 · 희생하지 않고 넘어가도 돼요.')+`
+    <div class="roll"><div class="tier" id="lTier">실험실</div><div class="nm" id="lName">?</div><div class="ds" id="lDesc">&nbsp;</div></div>
+    <div class="chips" id="lChips"></div><p id="lSum"></p>
+    <div class="row"><button class="btn" data-act="labSac" id="labBtn"></button><button class="btn dark" data-act="evDone" id="evDone">${evGoTxt(nr)}</button></div>
+    <div class="legend">${LAB.map(l=>l[2]+' '+l[1]+'%').join(' &nbsp;·&nbsp; ')}<br><span style="color:#cfc8bd">최대 체력이 4 이하가 되면 희생할 수 없어요</span></div>`);
+  renderLab();
+}
+function renderLab(){
+  if(!EV||EV.k!=='lab'||!$('labBtn')) return;
+  $('lChips').innerHTML=EV.lab.map(o=>`<span>${esc(labTxt(o))}</span>`).join('');
+  $('lSum').innerHTML=`희생 ${EV.sac} / 3 · 최대 체력 ${fmt(P.max)}${EV.sac?' → <b>'+fmt(labMax())+'</b>':''}`;
+  const b=$('labBtn'); b.disabled=!canSac()||EV.busy; b.textContent=EV.sac>=3?'더 희생할 수 없음':labMax()<=4?'체력이 부족해 희생할 수 없음':'희생하기 · 최대 체력 -4'+(MOBILE?'':' (Space)');
+  $('evDone').disabled=EV.busy;
+}
+function labSac(){
+  if(state!=='event'||!EV||EV.k!=='lab'||EV.busy||!canSac()) return;
+  EV.busy=true; EV.sac++; SFX.hurt(); renderLab();
+  let tot=0; for(const l of LAB) tot+=l[1]; let r=Math.random()*tot, k=LAB[LAB.length-1][0]; for(const l of LAB){ if((r-=l[1])<0){ k=l[0]; break; } }
+  let out=k;
+  if(k==='aug'){ const extra=[...(augPick?[augPick]:[]),...EV.lab.filter(o=>o.startsWith('aug:')).map(o=>o.slice(4))];
+    const l=AUGS.filter(a=>augOK(P,a.id,extra)); out=l.length?'aug:'+lpick(l).id:'heal'; }
+  let n=0; const spin=()=>{ if(state!=='event'||!$('lName')) return;
+    if(n<12){ $('lName').textContent=lpick(LAB)[2]; SFX.tickR(); n++; setTimeout(spin,55+n*9); return; }
+    EV.lab.push(out); EV.busy=false;
+    $('lName').textContent=labTxt(out); $('lDesc').textContent=out.startsWith('aug:')?AUGD[out.slice(4)].desc:'이벤트를 끝내면 적용돼요';
+    SFX.reveal(-1); renderLab(); };
+  spin();
+}
+// --- 선물: 최대 체력 +1~5, 공격력 +0.5~2.5 (0.1 단위)
+function showGift(nr){
+  EV.hp=lrint(10,50)/10; EV.atk=lrint(5,25)/10; EV.busy=true;
+  showOv(evHead(nr,'최대 체력과 공격력을 무작위로 올려 줘요.')+`
+    <div class="roll"><div class="tier">선물</div><div class="nm" id="gName">?</div><div class="ds">최대 체력 +1 ~ 5 · 공격력 +0.5 ~ 2.5 (0.1 단위)</div></div>
+    <div class="row"><button class="btn" data-act="evDone" id="evDone" disabled>${evGoTxt(nr)}</button></div>`);
+  let n=0; const spin=()=>{ if(state!=='event'||!$('gName')) return;
+    if(n<14){ $('gName').textContent='체력 +'+fmt(lrint(10,50)/10)+' · 공격력 +'+fmt(lrint(5,25)/10); SFX.tickR(); n++; setTimeout(spin,50+n*8); return; }
+    $('gName').textContent='최대 체력 +'+fmt(EV.hp)+' · 공격력 +'+fmt(EV.atk); EV.busy=false; $('evDone').disabled=false; SFX.promote(); };
+  spin();
+}
+// --- 도박의 장: 선택지 하나 · 성공 확률 30~70%
+const GMB={dis:{name:'재앙 도박',win:'다음 재앙이 일어나지 않음',lose:'다음 재앙이 2배'},
+           hp:{name:'체력 도박',win:'최대 체력 10% 증가',lose:'최대 체력 10% 감소'},
+           atk:{name:'공격력 도박',win:'공격력 10% 증가',lose:'공격력 10% 감소'}};
+function showGamble(nr){
+  EV.g=lpick(['dis','hp','atk']); EV.pct=lrint(30,70); EV.res=null; const G=GMB[EV.g];
+  showOv(evHead(nr,'도박을 할지 말지는 자유예요.')+`
+    <div class="roll"><div class="tier">도박의 장</div><div class="nm" id="bName">${G.name}</div>
+      <div class="ds"><span style="color:#9be38a">성공 ${EV.pct}%</span> · ${G.win}<br><span style="color:#ff6b5c">실패 ${100-EV.pct}%</span> · ${G.lose}</div></div>
+    <p id="bRes">&nbsp;</p>
+    <div class="row" id="bRow"><button class="btn" data-act="gmbGo" id="gmbGo">도박하기${MOBILE?'':' (Space)'}</button><button class="btn dark" data-act="evDone" id="evDone">안 함 · ${evGoTxt(nr)}</button></div>`);
+}
+function gmbGo(){
+  if(state!=='event'||!EV||EV.k!=='gamble'||EV.res||EV.busy) return;
+  EV.busy=true; const ok=Math.random()*100<EV.pct; EV.res={ok}; $('gmbGo').disabled=true; $('evDone').disabled=true;
+  let n=0; const spin=()=>{ if(state!=='event'||!$('bRes')) return;
+    if(n<14){ $('bRes').innerHTML=n%2?'<b style="color:#9be38a">성공?</b>':'<b style="color:#ff6b5c">실패?</b>'; SFX.tickR(); n++; setTimeout(spin,60+n*12); return; }
+    $('bRes').innerHTML=ok?`<b style="color:#9be38a">성공!</b> ${GMB[EV.g].win}`:`<b style="color:#ff6b5c">실패...</b> ${GMB[EV.g].lose}`;
+    ok?SFX.promote():(SFX.enhFail(),shakeOv()); EV.busy=false;
+    $('bRow').innerHTML=`<button class="btn" data-act="evDone" id="evDone">${evGoTxt(EV.nr)}</button>`; };
+  spin();
 }
 function checkEnh(nr){
   if(state!=='enhwait'||!NET.myEnh[nr]||!NET.remoteEnh[nr]) return;
@@ -2496,7 +2610,7 @@ function showDetails(){
   const pct=Math.round((1-1/(1+panicSlow(P.team)))*100);
   const disList=(D)=>{ const l=DIS.filter(d=>D[d.id]>0); return l.length?l.map(d=>`<div class="it"><span style="color:${TIERS[d.t].c}">[${TIERS[d.t].n}] ${esc(d.name)}${D[d.id]>1?' ×'+D[d.id]:''}</span><br>${esc(disDesc(d))}</div>`).join(''):'<span class="dim">아직 없습니다.</span>'; };
   const cnt=D=>DIS.reduce((a,d)=>a+D[d.id],0);
-  const logs=P.enhLog.map(l=>`<div class="it">라운드 ${l.round} · 주사위 ${l.rolls.length?l.rolls.join(', '):'굴리지 않음'} → ${l.failed?'<span style="color:#ff6b5c">강화 실패 (전부 사라짐)</span>':'<b>'+enhSumTxt(l.hp,l.atk)+'</b>'}</div>`).join('');
+  const logs=P.enhLog.map(l=>l.ev&&l.ev!=='dice'?`<div class="it">라운드 ${l.round} · ${esc(l.txt)}</div>`:`<div class="it">라운드 ${l.round} · 주사위 ${l.rolls.length?l.rolls.join(', '):'굴리지 않음'} → ${l.failed?'<span style="color:#ff6b5c">강화 실패 (전부 사라짐)</span>':'<b>'+enhSumTxt(l.hp,l.atk)+'</b>'}</div>`).join('');
   const o=MODE!=='single'?PL[1-ME]:null;
   showOv(`<h1>상세 정보</h1><h2>${MODE==='pvp'?`PVP · ${score[ME]} : ${score[1-ME]}`:MODE==='coop'?'협동':''} 라운드 ${round} · 처치 ${kills}</h2>
   <div class="det">
@@ -2504,6 +2618,7 @@ function showDetails(){
       체력 <b>${fmt(P.hp)} / ${fmt(P.max)}</b> · 공격력 <b>${fmt2(P.atk)}</b><br>
       ${MODE==='pvp'?'<span class="dim">PVP: 라운드마다 체력 +5 · 공격력 +1, 라운드 시작 시 체력이 가득 참</span>':`<span class="dim">기본 체력 10 · 공격력 2 / 강화로 얻은 것: 체력 +${fmt(P.enh.hp)} · 공격력 +${fmt2(P.enh.atk)}</span>`}<br>
       ${hpMul(P)>1||atkMul(P)>1?`<span class="dim">증강 배율 (마지막에 곱함): 체력 ×${fmt2(hpMul(P))} · 공격력 ×${fmt2(atkMul(P))}</span><br>`:''}
+      크리티컬 확률 <b>${fmt(critOf(P)*100)}%</b> (터지면 피해 +50%)${ST(P,'cd')?` · 스킬 재사용 대기시간 -${fmt((1-cdMul(P))*100)}%`:''}${ST(P,'heal')?` · 회복량 +${fmt(ST(P,'heal')*4)}%`:''}<br>
       ${A(P,'skin')?`받는 피해 -${A(P,'skin')}<br>`:''}이동: 8방향, 1칸 이동에 ${fmt2(Math.max(2,Math.round(10/spdMul(P)))/TPS)}초<br>크기: 3 × 3 칸
       ${o?`<div class="it">${esc(o.name)} 님: ${o.dead?'<span style="color:#ff6b5c">쓰러짐</span>':`체력 <b>${fmt(o.hp)} / ${fmt(o.max)}</b> · 공격력 <b>${fmt2(o.atk)}</b>`}</div>`:''}
     </section>
@@ -2517,7 +2632,7 @@ function showDetails(){
         :`<div class="it"><b>포효</b> ${MOBILE?'':'(R) '}· 재사용 30초<br>모든 적을 ${fmt(panDur(P,100)/TPS)}초간 패닉 상태로 만듦</div>`}
       <div class="it"><b>패닉</b> · 패닉 상태의 적은 이동·공격 속도가 약 ${pct}% 느려짐${MODE==='pvp'?' (PVP에서는 상대 괴수도 패닉에 걸림)':''}</div>
     </section>
-    ${MODE==='pvp'?'':`<section><h3>강화 기록</h3>${logs||'<span class="dim">아직 강화 기록이 없습니다.</span>'}</section>`}
+    ${MODE==='pvp'?'':`<section><h3>이벤트 기록</h3>${logs||'<span class="dim">아직 강화 기록이 없습니다.</span>'}</section>`}
     ${MODE==='pvp'?'':`<section><h3>증강</h3>${augList(P)}${o?`<div class="it dim">${esc(o.name)} 님: ${AUGS.filter(a=>A(o,a.id)).map(a=>a.name+(A(o,a.id)>1?' ×'+A(o,a.id):'')).join(', ')||'없음'}</div>`:''}</section>`}
     ${MODE==='pvp'?`<section><h3>내 진영 재앙 (${cnt(DCT[ME])})</h3>${disList(DCT[ME])}</section><section><h3>상대 진영 재앙 (${cnt(DCT[1-ME])})</h3>${disList(DCT[1-ME])}</section>`
       :`<section><h3>재앙 (${cnt(DC)})</h3>${disList(DC)}</section>`}
@@ -2569,11 +2684,12 @@ function spinReveal(ids,picks,done){
   spin();
 }
 function showRoundEnd(){
-  const pickD=rollDisaster(); DC[pickD.id]++;   // 두 화면에서 같은 결과가 나옴
+  const pickD=rollDisaster(), dn=Math.max(0,1+disAdj); disAdj=0; DC[pickD.id]+=dn;   // 두 화면에서 같은 결과가 나옴 · 도박: 0 = 피함, 2 = 두 배
   showOv(`<h1>재앙</h1><h2>라운드 ${round+1}에 닥칠 재앙을 뽑는 중...</h2>${isBossRound(round+1)?`<p style="color:#ff8a7a">다음 라운드는 보스 라운드! · ${DEF[bossOf(round+1)].name} 등장</p>`:''}
     <div class="roll"><div class="tier" id="rTier">&nbsp;</div><div class="nm" id="rName">?</div><div class="ds" id="rDesc">&nbsp;</div></div>
+    ${dn!==1?`<p style="color:${dn?'#ff6b5c':'#9be38a'}">${dn?'도박 실패! 이번 재앙이 '+dn+'배로 쌓입니다':'도박 성공! 이번 재앙은 일어나지 않습니다'}</p>`:''}
     <button class="btn" data-act="next" id="nextBtn" disabled>라운드 ${round+1} 시작</button>`);
-  spinReveal([''],[pickD],()=>{ $('nextBtn').disabled=false; });
+  spinReveal([''],[pickD],()=>{ $('nextBtn').disabled=false; if(dn===0){ $('rName').textContent=pickD.name+' · 피함'; $('rName').style.textDecoration='line-through'; $('rDesc').textContent='도박 성공으로 이 재앙은 쌓이지 않았어요.'; } });
 }
 function markReady(){
   if(state!=='clear')return;
@@ -2776,7 +2892,7 @@ function onNet(m){
 function startMulti(mode,me,names,seed){
   initAudio(); SFX.join();
   Object.assign(NET,{on:true,mode,seed:seed|0,pr:null,rrq:[],buf:[{},{}],myEnh:{},remoteEnh:{},myRdy:{},remoteRdy:{},hh:{},gh:{},rsWait:0,stallMs:0});
-  MODE=mode; ME=me; MUL=mode==='coop'?2:1; state='init';
+  MODE=mode; ME=me; MUL=mode==='coop'?2:1; state='init'; disAdj=0;
   setBoard(mode==='coop'?24:20); rngS=seed|0; tickN=0; uid=0;
   resetDC(); DCT=[blankDC(),blankDC()]; score=[0,0]; round=1; kills=0;
   PL=names.map((n,i)=>mkPlayer(i,n)); P=PL[me];
@@ -2849,6 +2965,9 @@ ov.addEventListener('click',ev=>{
     case 'go': enhanceGo(); break;
     case 'augGo': augGo(); break;
     case 'augPick': pickAug(b.dataset.id); break;
+    case 'evDone': evDone(); break;
+    case 'labSac': labSac(); break;
+    case 'gmbGo': gmbGo(); break;
     case 'details': showDetails(); break;
     case 'pauseBack': showPause(); break;
     case 'login': login(); break;
@@ -2874,8 +2993,9 @@ addEventListener('keydown',e=>{
   else if(e.code==='KeyE') queueDevour();
   else if(e.code==='KeyR') queueRoar();
   else if(e.code==='KeyP'||e.code==='Escape') togglePause();
-  else if(e.code==='Enter'){ if(state==='menu'&&!ov.querySelector('input')) start(); else if(state==='clear') markReady(); else if(state==='enhance') enhanceGo(); else if(state==='aug') augGo(); }
+  else if(e.code==='Enter'){ if(state==='menu'&&!ov.querySelector('input')) start(); else if(state==='clear') markReady(); else if(state==='enhance') enhanceGo(); else if(state==='aug') augGo(); else if(state==='event') evDone(); }
   else if(e.code==='Space'&&state==='enhance') rollDie();
+  else if(e.code==='Space'&&state==='event'){ if(EV&&EV.k==='lab') labSac(); else if(EV&&EV.k==='gamble') gmbGo(); }
   else if(state==='aug'&&/^Digit[1-3]$/.test(e.code)){ const id=(P.augOff||[])[+e.code[5]-1]; if(id) pickAug(id); }
 });
 addEventListener('keyup',e=>keys.delete(e.code));
@@ -3034,7 +3154,7 @@ function frame(now){
 requestAnimationFrame(frame);
 window.__game={get state(){return state},get P(){return P},get PL(){return PL},get enemies(){return enemies},get DC(){return DC},get DCT(){return DCT},
   get round(){return round}, dbg:x=>{ pend.x=x; },get MODE(){return MODE},get tickN(){return tickN},get score(){return score},get NET(){return NET},simHash, get shots(){return shots}, get tels(){return tels}, hurtE:(e,n)=>hurtE(e,n), setRound:n=>{ round=n; }, forcePat:id=>{ const e=enemies.find(o=>o.boss); if(!e) return; BOSS_PATS[e.t]=[id]; e.boss.pat=null; e.boss.cd=1; },
-  giveAug:(id,i=ME)=>giveAug(PL[i],id), audio:()=>({AC,MASTER,MUS}), get fx(){return fx}, hurtByP:(e,n)=>{ KBY=P; const r=hurtE(e,n); KBY=null; return r; }, get ench(){return ench}, start, setupRound:()=>setupRound(), killSome:n=>{ for(let i=0;i<n;i++){ const e=enemies.find(o=>o.t==='P'||o.t==='N'); if(e) kill(e,false); } }, clear:()=>{ const ks=enemies.filter(e=>e.t==='K'); if(ks.length){ for(const k of ks) kill(k,false);} } };
+  giveAug:(id,i=ME)=>giveAug(PL[i],id), cds:()=>[slamCd(P),devCd(P),roarCd(P)], audio:()=>({AC,MASTER,MUS}), get fx(){return fx}, hurtByP:(e,n)=>{ KBY=P; const r=hurtE(e,n); KBY=null; return r; }, get ench(){return ench}, start, setupRound:()=>setupRound(), killSome:n=>{ for(let i=0;i<n;i++){ const e=enemies.find(o=>o.t==='P'||o.t==='N'); if(e) kill(e,false); } }, clear:()=>{ const ks=enemies.filter(e=>e.t==='K'); if(ks.length){ for(const k of ks) kill(k,false);} } };
 })();
 </script>
 </body>
