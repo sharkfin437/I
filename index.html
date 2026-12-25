@@ -176,7 +176,7 @@
 (()=>{
 'use strict';
 // ===== 새 버전 자동 확인: 캐시된 옛 버전이면 한 번 새로고침 =====
-const BUILD='20261225131358';
+const BUILD='20261225131903';
 (async()=>{
   try{
     if(location.protocol==='file:') return;
@@ -282,7 +282,7 @@ const DEF={
      sp:['패턴','① 저격: 몸을 낮추고 1초 조준한 뒤 등의 저격총으로 공격력만큼 피해, 그리고 주변 8×8 안의 랜덤한 곳으로 이동 (괴수 3칸 안으로는 안 감) × 5번<br>② 데저트이글 난사: 공중으로 20발을 쏘고, 1초 뒤 맵 랜덤한 칸에 떨어져 공격력의 30% 피해<br>③ 분신 순간이동: 몸이 흐려지며 분신이 어른거리고 2초 뒤 0.5초 간격으로 맵 랜덤한 곳에 순간이동하며 원래 자리에 비숍을 남김 × 5번 (괴수 7칸 안으로는 안 감)']},
   XK:{name:'The Knight with Pawn',boss:1,s:1,h:2,hp:150,atk:5,mv:null,at:null,wind:0,mvTxt:'패턴으로만 움직임',atTxt:'5초마다 패턴 하나를 골라 사용',
      note:'보스 · 원래 진영 기물들의 체력 1/5, 공격력 1/15를 흡수함 · 적이 쓰러져도 빨라지지 않음',
-     sp:['패턴','① 돌격: 말이 (옆으로 달릴 땐 몸을 돌려) 발을 구르며 검을 앞으로 겨누고 1초 뒤 괴수 쪽으로, 0.5초마다 나이트가 3칸 돌진 → 0.3초 뒤 폰이 앞쪽 7×3칸을 베어 공격력만큼 피해 (7번)<br>② 증원: 검을 하늘로 치켜들고 0.5초 뒤 랜덤한 위치에 나이트 3마리와 폰 3마리 소환<br>③ 기물 던지기: 기물을 머리 위로 들고 1.5초 뒤 나이트와 폰을 0.1초 간격으로 15번 던짐 · 1초 뒤에 떨어짐 (각각 공격력의 25% 피해)<br>④ 점프: 몸을 웅크리고 0.5초 뒤 높이 뛰어 사라짐 → 2초 동안 괴수를 따라다니고(5×5칸 표시) 0.7초 뒤 떨어져 5×5칸에 공격력의 120% 피해<br>2페이즈: 쓰러지면 폰이 말에서 내려 거대해지며 The Pawn이 됨 (말은 나이트로 남음)']},
+     sp:['패턴','① 돌격: 말이 (옆으로 달릴 땐 몸을 돌려) 발을 구르며 검을 앞으로 겨누고 1초 뒤 괴수 쪽으로, 0.5초마다 나이트가 3칸 돌진 → 0.3초 뒤 폰이 앞쪽 7×3칸을 베어 공격력만큼 피해 (7번)<br>② 증원: 검을 하늘로 치켜들고 0.5초 뒤 랜덤한 위치에 나이트 3마리와 폰 3마리 소환<br>③ 기물 던지기: 기물을 머리 위로 들고 1.5초 뒤 나이트와 폰을 0.1초 간격으로 15번 던짐 · 1초 뒤에 떨어짐 (각각 공격력의 25% 피해)<br>④ 점프: 몸을 웅크리고 0.5초 뒤 높이 뛰어 사라짐 → 2초 동안 괴수를 따라다니고(5×5칸 표시) 범위가 멈춘 뒤 2.1초 뒤 떨어져 5×5칸에 공격력의 120% 피해<br>2페이즈: 쓰러지면 폰이 말에서 내려 거대해지며 The Pawn이 됨 (말은 나이트로 남음)']},
 };
 const CODEX_ORDER=['P','N','B','R','Q','K','H','C','T','S','W','O','L','E','M','G','D','F'];
 const GUNNERS=['B','Q','H','E','L'];
@@ -724,6 +724,7 @@ const SFX={
   move(){ const p=0.85+Math.random()*0.3; noise({dur:0.12,vol:0.07,type:'lowpass',f:700*p,f2:150,q:4}); tone({f:110*p,f2:55,type:'sine',dur:0.1,vol:0.07}); },
   slamUp(){ noise({dur:0.16,vol:0.08,type:'bandpass',f:300,f2:1400,q:2}); },
   slam(){ tone({f:130,f2:38,type:'sine',dur:0.3,vol:0.45}); noise({dur:0.28,vol:0.3,type:'lowpass',f:900,f2:90}); noise({dur:0.15,vol:0.12,type:'bandpass',f:400,f2:200,q:6,delay:0.03}); },
+  quake(){ tone({f:70,f2:28,type:'sine',dur:0.9,vol:0.55}); noise({dur:1.1,vol:0.32,type:'lowpass',f:700,f2:60}); noise({dur:0.4,vol:0.15,type:'bandpass',f:1800,f2:400,q:1,delay:0.05}); },
   jump(){ noise({dur:0.35,vol:0.18,type:'bandpass',f:300,f2:2400,q:2}); tone({f:120,f2:520,type:'sawtooth',dur:0.3,vol:0.08,lp:1500}); },
   chomp(rep){ const p=rep?0.85:1+Math.random()*0.1; noise({dur:0.035,vol:0.22,type:'highpass',f:2600*p}); tone({f:300*p,f2:90,type:'square',dur:0.06,vol:0.07,lp:1400}); },
   bite(){ noise({dur:0.05,vol:0.2,type:'highpass',f:2500}); noise({dur:0.05,vol:0.2,type:'highpass',f:2000,delay:0.07}); tone({f:220,f2:70,type:'sawtooth',dur:0.14,vol:0.12,lp:900}); },
@@ -1138,7 +1139,7 @@ function bossStart(e){
     case 'ch': { const f=bossFace(e); S.f=f; if(f[0]) toSide(e,f[0]); S.wind=20; S.end=20+66; addTel(e,chargeLane(e,f),20,true); break; }
     case 'sum': S.wind=S.end=10; break;
     case 'th2': S.wind=30; S.end=30+28+20; break;
-    case 'jp': S.wind=10; S.end=70; break;
+    case 'jp': S.wind=10; S.end=98; break;
   }
   SFX.warn();
 }
@@ -1162,15 +1163,20 @@ function bossStep(e){
       if(t===10){ S.ox=e.x; S.oy=e.y; S.jt=performance.now(); dust((e.x+0.5)*CS,(e.y+2)*CS-2,10); SFX.jump(); e.x=-99; e.y=-99; e.anim=null; S.cx=clamp(TG?TG.x:N>>1,2,N-3); S.cy=clamp(TG?TG.y:N>>1,2,N-3); }
       if(t>=10&&t<=50){ if(TG){ S.cx=clamp(TG.x,2,N-3); S.cy=clamp(TG.y,2,N-3); }
         S.cells=[]; for(let j=-2;j<=2;j++)for(let i=-2;i<=2;i++) S.cells.push({x:S.cx+i,y:S.cy+j});
-        tels=tels.filter(q=>q.o!==e.id); addTel(e,S.cells,64-t); }
-      if(t===64){
+        tels=tels.filter(q=>q.o!==e.id); addTel(e,S.cells,92-t); }
+      if(t===92){
         hitCells(e,S.cells,e.atk*1.2); if(state!=='play') return;
         const w=e.s, h=e.h||e.s; let best=null, bd=1e9;
         for(let y=0;y<=N-h;y++)for(let x=0;x<=N-w;x++){ if(!canPlaceR(x,y,w,h,e)) continue; const d=hyp(x-S.cx,y+(h-1)/2-S.cy); if(d<bd-1e-9){ bd=d; best={x,y}; } }
         if(!best) best={x:S.ox,y:S.oy};
         e.x=best.x; e.y=best.y; e.anim={fx:best.x,fy:best.y-1,tx:best.x,ty:best.y,t0:performance.now(),dur:90,hop:0};
-        const now=performance.now(); fx.push({k:'flash',cells:S.cells,t0:now,dur:300}); SFX.slam(); SFX.cannon(); shake=Math.max(shake,8);
-        for(const c of S.cells) if(Math.random()<0.6) dust(c.x*CS+8,c.y*CS+12,3);
+        const now=performance.now(), qx=S.cx*CS+8, qy=S.cy*CS+8;
+        fx.push({k:'flash',cells:S.cells,t0:now,dur:450}); fx.push({k:'quake',x:qx,y:qy,t0:now,dur:900});
+        SFX.slam(); SFX.cannon(); SFX.quake(); shake=Math.max(shake,14);
+        for(const c of S.cells) dust(c.x*CS+8,c.y*CS+12,5);
+        for(let i=0;i<46;i++){ const a=Math.random()*Math.PI*2, sp=1+Math.random()*2.6;   // 튀어 오르는 돌 조각
+          parts.push({x:qx,y:qy+4,vx:Math.cos(a)*sp,vy:Math.sin(a)*sp*0.5-1.6-Math.random()*1.6,g:0.09,life:700+Math.random()*500,t0:now,c:['#e9dcc4','#b9ab96','#8a7c68','#ffffff'][i%4],s:1+(i%3===0)}); }
+        smoke(qx,qy+6,18);
       }
       break;
     case 'th2': if(t>=30&&t<=58&&(t-30)%2===0) bossThrow(e,((t-30)/2)%2?'P':'N',0.25,false); break;
@@ -2001,10 +2007,10 @@ function drawBoss(e,v,now){
       line(sx-dx*3,sy-dy*3,sx+dx*13,sy+dy*13,'#202020'); line(sx-dx*3+0.6,sy-dy*3+0.8,sx+dx*12+0.6,sy+dy*12+0.8,'#5a5a5a'); rect(sx+dx*5-1,sy+dy*5-2,3,2,'#151515');
       if(aiming&&Math.floor(now/90)%2) rect(sx+dx*14,sy+dy*14,1,1,'#ff3b2f'); }
   } else if(e.t==='XK'&&id==='jp'&&S.t>=10&&e.x<0){   // 높이 뛰어 사라짐 → 그림자가 괴수를 따라다님 → 낙하
-    const tt=S.t+alpha, sx=S.cx*CS+8, sy=S.cy*CS+12, k=clamp((tt-10)/54,0,1);
+    const tt=S.t+alpha, sx=S.cx*CS+8, sy=S.cy*CS+12, k=clamp((tt-10)/82,0,1);
     ellipse(sx,sy,6+k*18,2+k*5,'rgba(0,0,0,'+(0.15+0.3*k)+')');
     if(tt<18){ const q=(tt-10)/8; ctx.globalAlpha=1-q; ctx.drawImage(SPR.XK,S.ox*CS-2,S.oy*CS-4-q*q*260); ctx.globalAlpha=1; }
-    if(tt>=58){ const q=clamp((tt-58)/6,0,1); ctx.drawImage(SPR.XK,S.cx*CS-2,(S.cy-1)*CS-4-(1-q)*(1-q)*240); }
+    if(tt>=86){ const q=clamp((tt-86)/6,0,1); for(let i=1;i<=3;i++){ ctx.globalAlpha=0.25*q; line(S.cx*CS+4-i*3,(S.cy-1)*CS-30-(1-q)*240-i*10,S.cx*CS+4-i*3,(S.cy-1)*CS-10-(1-q)*240,'#ffffff'); } ctx.globalAlpha=1; ctx.drawImage(SPR.XK,S.cx*CS-2,(S.cy-1)*CS-4-(1-q)*(1-q)*240); }
     return;
   } else if(e.t==='XK'&&e.side){   // 옆으로 돌진: 몸을 돌린 옆모습
     const fl=e.side<0, ch=id==='ch'&&winding;
@@ -2153,6 +2159,12 @@ function render(){
     const e=it.e; if(e.frz>0&&e.x>=0){ const X=it.v.x*CS, Y=it.v.y*CS-4, w=e.s*CS, h=(e.h||e.s)*CS+4;
       ctx.globalAlpha=0.38; rect(X,Y,w,h,'#bfe8ff'); ctx.globalAlpha=0.9; rect(X,Y,w,1,'#ffffff'); rect(X,Y,1,h,'#ffffff'); rect(X+w-1,Y,1,h,'#7fc9ff'); rect(X,Y+h-1,w,1,'#7fc9ff');
       for(let i=0;i<3;i++) rect(X+3+i*((w-6)/2),Y+2+(i%2)*4,1,3,'#ffffff'); ctx.globalAlpha=1; } } }
+  for(const f of fx){ if(f.k!=='quake') continue; const t=(now-f.t0)/f.dur; if(t>=1) continue;
+    if(t<0.12){ ctx.globalAlpha=(1-t/0.12)*0.7; rect(0,0,W,W,'#ffffff'); }
+    for(let r=0;r<3;r++){ const k=t-r*0.12; if(k<=0||k>=0.8) continue; const q=k/0.8, R0=10+q*92, n=Math.floor(R0*4);
+      ctx.globalAlpha=(1-q)*0.9; for(let i=0;i<n;i++){ const a=i/n*Math.PI*2; rect(f.x+Math.cos(a)*R0,f.y+Math.sin(a)*R0*0.55,2,2,r?'#e9dcc4':'#ffffff'); } }
+    if(t<0.5){ ctx.globalAlpha=(1-t/0.5)*0.55; for(let i=0;i<10;i++){ const a=i/10*Math.PI*2+0.3, L=20+t*120; line(f.x,f.y,f.x+Math.cos(a)*L,f.y+Math.sin(a)*L*0.55,'#3a2a20'); } }
+    ctx.globalAlpha=1; }
   for(const f of fx){ if(f.k!=='storm') continue; const t=(now-f.t0)/f.dur; if(t<1){ ctx.globalAlpha=(1-t)*0.45; rect(0,0,W,W,'#d8f2ff'); ctx.globalAlpha=1; } }
   for(const sh of shots){
     const k=clamp((tickN-sh.s+alpha)/(sh.e-sh.s),0,1), x1=sh.x*CS+8, y1=sh.y*CS+8;
