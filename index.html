@@ -176,7 +176,7 @@
 (()=>{
 'use strict';
 // ===== 새 버전 자동 확인: 캐시된 옛 버전이면 한 번 새로고침 =====
-const BUILD='20261225190703';
+const BUILD='20261225191318';
 (async()=>{
   try{
     if(location.protocol==='file:') return;
@@ -696,7 +696,7 @@ function initAudio(){
       const clip=AC.createWaveShaper(), cv=new Float32Array(2049);   // 작은 소리는 그대로, 1을 넘는 큰 소리만 부드럽게 깎음
       for(let i=0;i<cv.length;i++){ const x=(i/1024-1)*3, a=Math.abs(x); cv[i]=Math.sign(x)*(a<0.8?a:0.8+0.2*Math.tanh((a-0.8)/0.2)); }
       clip.curve=cv; clip.oversample='2x'; MASTER.connect(clip); clip.connect(AC.destination);
-      SFXG=AC.createGain(); SFXG.gain.value=2.6; SFXG.connect(MASTER);   // 효과음 (처음의 2.6배)
+      SFXG=AC.createGain(); SFXG.gain.value=2.8; SFXG.connect(MASTER);   // 효과음
       NOISE=AC.createBuffer(1,AC.sampleRate,AC.sampleRate);
       const d=NOISE.getChannelData(0); for(let i=0;i<d.length;i++) d[i]=Math.random()*2-1;
     }
@@ -3122,7 +3122,7 @@ function musicTick(){
   if(want!==MUS.cur){
     if(MUS.cur&&!MUS.fadeT){ MUS.fadeT=now+0.6; MUS.g.gain.cancelScheduledValues(now); MUS.g.gain.setValueAtTime(MUS.g.gain.value,now); MUS.g.gain.linearRampToValueAtTime(0.0001,now+0.6); }
     if(!MUS.cur||now>=MUS.fadeT){ MUS.cur=want; MUS.fadeT=0; MUS.step=0; MUS.next=now+0.08;
-      if(want){ MUS.g.gain.cancelScheduledValues(now); MUS.g.gain.setValueAtTime(0.0001,now); MUS.g.gain.linearRampToValueAtTime(1.8,now+0.5); /* 브금 (처음의 3.6배) */ } }
+      if(want){ MUS.g.gain.cancelScheduledValues(now); MUS.g.gain.setValueAtTime(0.0001,now); MUS.g.gain.linearRampToValueAtTime(1.65,now+0.5); /* 브금 */ } }
     if(MUS.fadeT) return;
   }
   if(!MUS.cur) return;
