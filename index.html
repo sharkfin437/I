@@ -176,7 +176,7 @@
 (()=>{
 'use strict';
 // ===== 새 버전 자동 확인: 캐시된 옛 버전이면 한 번 새로고침 =====
-const BUILD='20261225164318';
+const BUILD='20261225170509';
 (async()=>{
   try{
     if(location.protocol==='file:') return;
@@ -916,12 +916,12 @@ const AUGD=Object.fromEntries(AUGS.map(a=>[a.id,a]));
 const A=(p,id)=>(p&&p.aug&&p.aug[id])||0;
 const augStack=a=>a.max===1?'중첩 불가':a.max?'최대 '+a.max+'번 중첩':'중첩 가능';
 const ST=(p,k)=>(p&&p.st&&p.st[k])||0;   // 실험실·도박으로 얻은 능력치 (횟수)
-const hpMul=(p,x)=>Math.max(0.1,1+0.3*(A(p,'hide')+(x==='hide'?1:0))+0.1*ST(p,'hp'));
-const atkMul=(p,x)=>Math.max(0.1,1+0.2*(A(p,'body')+(x==='body'?1:0))+0.1*ST(p,'atk'))*(p.rebA>tickN?1.25:1);
+const hpMul=(p,x)=>Math.max(0.1,1+0.3*(A(p,'hide')+(x==='hide'?1:0))+0.2*ST(p,'ghp'));
+const atkMul=(p,x)=>Math.max(0.1,1+0.2*(A(p,'body')+(x==='body'?1:0))+0.1*ST(p,'atk')+0.2*ST(p,'gatk'))*(p.rebA>tickN?1.25:1);
 const spdMul=p=>(1+0.3*A(p,'boots')+0.2*ST(p,'spd'))*(p.rebM>tickN?1.35:1);
 const cdMul=p=>Math.max(0.05,1-0.07*ST(p,'cd'));
-const critOf=p=>0.05+0.05*ST(p,'crit');                 // 괴수만 크리티컬 (기본 5%) · 터지면 피해 +50%
-const healMul=p=>1+0.04*ST(p,'heal');
+const critOf=p=>0.05+0.15*ST(p,'crit');                 // 괴수만 크리티컬 (기본 5%) · 터지면 피해 +50%
+const healMul=p=>1+0.08*ST(p,'heal');
 const CD_MIN=2;                                          // 모든 스킬 재사용 대기시간은 0.1초보다 짧아지지 않음
 const panDur=(p,b)=>Math.round(b*(1+A(p,'chaos')));
 const slamCd=p=>Math.max(CD_MIN,Math.round((A(p,'bite')?30:40)*(1-0.3*A(p,'quick'))*cdMul(p)));
@@ -2460,7 +2460,7 @@ function rollDie(){
 function shakeOv(){ const i=ov.querySelector('.inner'); if(!i)return; i.animate([{transform:'translateX(-6px)'},{transform:'translateX(6px)'},{transform:'translateX(-3px)'},{transform:'none'}],{duration:260}); }
 function applyEnh(p,res,nr){
   if(!p.st) p.st={};
-  if(res.sac) for(let i=0;i<res.sac;i++){ p.bmax-=4/hpMul(p); recalc(p); }          // 최대 체력 정확히 4씩 희생
+  if(res.sac) for(let i=0;i<res.sac;i++){ p.bmax-=p.max*0.07/hpMul(p); recalc(p); }   // 그때 최대 체력의 7%씩 희생
   for(const o of res.lab||[]){ if(o.startsWith('aug:')){ const id=o.slice(4); if(AUGD[id]&&augOK(p,id,[])) giveAug(p,id); } else p.st[o]=(p.st[o]||0)+1; }
   if(res.gmb){ if(res.gmb.k==='dis') disAdj+=res.gmb.ok?-1:1; else p.st[res.gmb.k]=(p.st[res.gmb.k]||0)+(res.gmb.ok?1:-1); }
   p.bmax+=res.hp||0; p.batk+=res.atk||0;
@@ -2488,7 +2488,7 @@ const TESTEV=new URLSearchParams(location.search).get('ev');
 let EV=null, disAdj=0;
 const EV_NAMES={dice:'주사위',lab:'실험실',gift:'선물',gamble:'도박의 장'};
 function showEnhance(nr=round){
-  const k=EV_NAMES[TESTEV]?TESTEV:lpick(['dice','lab','gift','gamble']);
+  const k=EV_NAMES[TESTEV]?TESTEV:(Math.random()<0.9?'dice':lpick(['lab','gift','gamble']));   // 주사위 90% · 실험실/선물/도박의 장 합쳐서 10%
   if(k==='dice'){ showDice(nr); return; }
   EV={k,nr,done:false,busy:false}; state='event';
   ({lab:showLab,gift:showGift,gamble:showGamble})[k](nr);
@@ -2503,20 +2503,20 @@ const evGoTxt=nr=>(nr>1?'끝내기 · 재앙 뽑기':(MODE==='single'?'라운드
 function evDone(){
   const b=$('evDone'); if(state!=='event'||!EV||!b||b.disabled||EV.busy) return;
   const nr=EV.nr, base={hp:0,atk:0,rolls:[],failed:false};
-  if(EV.k==='lab') finishEvent({...base,ev:'lab',sac:EV.sac,lab:EV.lab.slice(),txt:EV.sac?'실험실 · 최대 체력 -'+4*EV.sac+' → '+EV.lab.map(labTxt).join(', '):'실험실 · 희생하지 않음'},nr);
+  if(EV.k==='lab') finishEvent({...base,ev:'lab',sac:EV.sac,lab:EV.lab.slice(),txt:EV.sac?'실험실 · 최대 체력 '+fmt(P.max)+' → '+fmt(labMax())+' · '+EV.lab.map(labTxt).join(', '):'실험실 · 희생하지 않음'},nr);
   else if(EV.k==='gift') finishEvent({...base,ev:'gift',hp:EV.hp,atk:EV.atk,txt:'선물 · 최대 체력 +'+fmt(EV.hp)+' · 공격력 +'+fmt(EV.atk)},nr);
   else if(EV.k==='gamble') finishEvent({...base,ev:'gamble',gmb:EV.res?{k:EV.g,ok:EV.res.ok}:null,txt:EV.res?'도박의 장 · '+(EV.res.ok?'성공':'실패')+': '+(EV.res.ok?GMB[EV.g].win:GMB[EV.g].lose):'도박의 장 · 도박하지 않음'},nr);
 }
 // --- 실험실: 최대 체력 4를 희생해 무작위 능력 (최대 3번)
-const LAB=[['crit',20,'크리티컬 확률 +5%'],['atk',10,'공격력 +10%'],['spd',20,'이동 속도 +20%'],['aug',10,'무작위 증강 획득'],['cd',15,'모든 스킬 재사용 대기시간 -7%'],['heal',25,'모든 회복량 +4%']];
+const LAB=[['crit',20,'크리티컬 확률 +15%'],['atk',10,'공격력 +10%'],['spd',20,'이동 속도 +20%'],['aug',10,'무작위 증강 획득'],['cd',15,'모든 스킬 재사용 대기시간 -7%'],['heal',25,'모든 회복량 +8%']];
 const labTxt=o=>o.startsWith('aug:')?'증강 '+AUGD[o.slice(4)].name:LAB.find(l=>l[0]===o)[2];
-const labMax=()=>r3(P.max-4*EV.sac);
+const labMax=()=>r3(P.max*Math.pow(0.93,EV.sac));
 const canSac=()=>EV&&EV.sac<3&&labMax()>4;
 function augOK(p,id,extra){ const a=AUGD[id], c=A(p,id)+extra.filter(x=>x===id).length, has=k=>A(p,k)||extra.includes(k);
   return (!a.max||c<a.max)&&!(id==='ice'&&has('dash'))&&!(id==='dash'&&has('ice')); }
 function showLab(nr){
   Object.assign(EV,{sac:0,lab:[]});
-  showOv(evHead(nr,'최대 체력 4를 희생하면 무작위 능력을 하나 얻어요. 최대 3번까지 · 희생하지 않고 넘어가도 돼요.')+`
+  showOv(evHead(nr,'현재 최대 체력의 7%를 희생하면 무작위 능력을 하나 얻어요. 최대 3번까지 · 희생하지 않고 넘어가도 돼요.')+`
     <div class="roll"><div class="tier" id="lTier">실험실</div><div class="nm" id="lName">?</div><div class="ds" id="lDesc">&nbsp;</div></div>
     <div class="chips" id="lChips"></div><p id="lSum"></p>
     <div class="row"><button class="btn" data-act="labSac" id="labBtn"></button><button class="btn dark" data-act="evDone" id="evDone">${evGoTxt(nr)}</button></div>
@@ -2527,7 +2527,7 @@ function renderLab(){
   if(!EV||EV.k!=='lab'||!$('labBtn')) return;
   $('lChips').innerHTML=EV.lab.map(o=>`<span>${esc(labTxt(o))}</span>`).join('');
   $('lSum').innerHTML=`희생 ${EV.sac} / 3 · 최대 체력 ${fmt(P.max)}${EV.sac?' → <b>'+fmt(labMax())+'</b>':''}`;
-  const b=$('labBtn'); b.disabled=!canSac()||EV.busy; b.textContent=EV.sac>=3?'더 희생할 수 없음':labMax()<=4?'체력이 부족해 희생할 수 없음':'희생하기 · 최대 체력 -4'+(MOBILE?'':' (Space)');
+  const b=$('labBtn'); b.disabled=!canSac()||EV.busy; b.textContent=EV.sac>=3?'더 희생할 수 없음':labMax()<=4?'체력이 부족해 희생할 수 없음':'희생하기 · 최대 체력 -'+fmt(r3(labMax()*0.07))+' (7%)'+(MOBILE?'':' (Space)');
   $('evDone').disabled=EV.busy;
 }
 function labSac(){
@@ -2546,21 +2546,21 @@ function labSac(){
 }
 // --- 선물: 최대 체력 +1~5, 공격력 +0.5~2.5 (0.1 단위)
 function showGift(nr){
-  EV.hp=lrint(10,50)/10; EV.atk=lrint(5,25)/10; EV.busy=true;
+  EV.hp=lrint(20,100)/10; EV.atk=lrint(10,50)/10; EV.busy=true;
   showOv(evHead(nr,'최대 체력과 공격력을 무작위로 올려 줘요.')+`
-    <div class="roll"><div class="tier">선물</div><div class="nm" id="gName">?</div><div class="ds">최대 체력 +1 ~ 5 · 공격력 +0.5 ~ 2.5 (0.1 단위)</div></div>
+    <div class="roll"><div class="tier">선물</div><div class="nm" id="gName">?</div><div class="ds">최대 체력 +2 ~ 10 · 공격력 +1 ~ 5 (0.1 단위)</div></div>
     <div class="row"><button class="btn" data-act="evDone" id="evDone" disabled>${evGoTxt(nr)}</button></div>`);
   let n=0; const spin=()=>{ if(state!=='event'||!$('gName')) return;
-    if(n<14){ $('gName').textContent='체력 +'+fmt(lrint(10,50)/10)+' · 공격력 +'+fmt(lrint(5,25)/10); SFX.tickR(); n++; setTimeout(spin,50+n*8); return; }
+    if(n<14){ $('gName').textContent='체력 +'+fmt(lrint(20,100)/10)+' · 공격력 +'+fmt(lrint(10,50)/10); SFX.tickR(); n++; setTimeout(spin,50+n*8); return; }
     $('gName').textContent='최대 체력 +'+fmt(EV.hp)+' · 공격력 +'+fmt(EV.atk); EV.busy=false; $('evDone').disabled=false; SFX.promote(); };
   spin();
 }
 // --- 도박의 장: 선택지 하나 · 성공 확률 30~70%
 const GMB={dis:{name:'재앙 도박',win:'다음 재앙이 일어나지 않음',lose:'다음 재앙이 2배'},
-           hp:{name:'체력 도박',win:'최대 체력 10% 증가',lose:'최대 체력 10% 감소'},
-           atk:{name:'공격력 도박',win:'공격력 10% 증가',lose:'공격력 10% 감소'}};
+           ghp:{name:'체력 도박',win:'최대 체력 20% 증가',lose:'최대 체력 20% 감소'},
+           gatk:{name:'공격력 도박',win:'공격력 20% 증가',lose:'공격력 20% 감소'}};
 function showGamble(nr){
-  EV.g=lpick(['dis','hp','atk']); EV.pct=lrint(30,70); EV.res=null; const G=GMB[EV.g];
+  EV.g=lpick(['dis','ghp','gatk']); EV.pct=lrint(30,70); EV.res=null; const G=GMB[EV.g];
   showOv(evHead(nr,'도박을 할지 말지는 자유예요.')+`
     <div class="roll"><div class="tier">도박의 장</div><div class="nm" id="bName">${G.name}</div>
       <div class="ds"><span style="color:#9be38a">성공 ${EV.pct}%</span> · ${G.win}<br><span style="color:#ff6b5c">실패 ${100-EV.pct}%</span> · ${G.lose}</div></div>
@@ -2618,7 +2618,7 @@ function showDetails(){
       체력 <b>${fmt(P.hp)} / ${fmt(P.max)}</b> · 공격력 <b>${fmt2(P.atk)}</b><br>
       ${MODE==='pvp'?'<span class="dim">PVP: 라운드마다 체력 +5 · 공격력 +1, 라운드 시작 시 체력이 가득 참</span>':`<span class="dim">기본 체력 10 · 공격력 2 / 강화로 얻은 것: 체력 +${fmt(P.enh.hp)} · 공격력 +${fmt2(P.enh.atk)}</span>`}<br>
       ${hpMul(P)>1||atkMul(P)>1?`<span class="dim">증강 배율 (마지막에 곱함): 체력 ×${fmt2(hpMul(P))} · 공격력 ×${fmt2(atkMul(P))}</span><br>`:''}
-      크리티컬 확률 <b>${fmt(critOf(P)*100)}%</b> (터지면 피해 +50%)${ST(P,'cd')?` · 스킬 재사용 대기시간 -${fmt((1-cdMul(P))*100)}%`:''}${ST(P,'heal')?` · 회복량 +${fmt(ST(P,'heal')*4)}%`:''}<br>
+      크리티컬 확률 <b>${fmt(critOf(P)*100)}%</b> (터지면 피해 +50%)${ST(P,'cd')?` · 스킬 재사용 대기시간 -${fmt((1-cdMul(P))*100)}%`:''}${ST(P,'heal')?` · 회복량 +${fmt(ST(P,'heal')*8)}%`:''}<br>
       ${A(P,'skin')?`받는 피해 -${A(P,'skin')}<br>`:''}이동: 8방향, 1칸 이동에 ${fmt2(Math.max(2,Math.round(10/spdMul(P)))/TPS)}초<br>크기: 3 × 3 칸
       ${o?`<div class="it">${esc(o.name)} 님: ${o.dead?'<span style="color:#ff6b5c">쓰러짐</span>':`체력 <b>${fmt(o.hp)} / ${fmt(o.max)}</b> · 공격력 <b>${fmt2(o.atk)}</b>`}</div>`:''}
     </section>
